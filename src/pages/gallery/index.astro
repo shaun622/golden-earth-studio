@@ -6,14 +6,36 @@ import InteriorLayout from "../../layouts/InteriorLayout.astro";
 import content from "../../data/interior.generated.json";
 import "../../styles/reference-pages.css";
 import "../../styles/gallery-2026.css";
+import { getCollection } from "astro:content";
+const soldHrefs = new Set((await getCollection("artworks")).filter((entry) => entry.data.sold).map((entry) => `/gallery/${entry.data.id}/`));
 ---
 <InteriorLayout className="reference-interior figma-interior" title="Gallery" description="Explore the artists who transform construction by-products into fine art and functional ware.">
   <main id="content" class="interior-main gallery-reference">
     <header class="reference-intro"><h1 data-reveal>Explore the artists who <em>transform</em> construction <br />by-products into fine art and functional ware</h1></header>
     <GalleryTabs>
       <div slot="artists" class="reference-catalogue" data-gallery-shuffle>{content.gallery.artists.map((card) => <CatalogueCard {...card} />)}</div>
-      <div slot="artwork" class="reference-catalogue" data-gallery-shuffle>{content.gallery.artworks.map((card) => <CatalogueCard {...card} />)}</div>
+      <div slot="artwork">
+        <div class="gallery-availability" role="group" aria-label="Filter artworks" data-availability-filter hidden>
+          <button type="button" aria-pressed="true" data-availability="all">All works</button>
+          <span class="gallery-tab-separator" aria-hidden="true">|</span>
+          <button type="button" aria-pressed="false" data-availability="available">Available</button>
+        </div>
+        <div class="reference-catalogue" data-gallery-shuffle>{content.gallery.artworks.map((card) => <CatalogueCard {...card} sold={soldHrefs.has(card.href)} />)}</div>
+      </div>
     </GalleryTabs>
     <FigmaCommission />
   </main>
 </InteriorLayout>
+<script>
+  // "Available" hides sold works; without JavaScript the filter stays hidden and every work shows.
+  document.querySelectorAll<HTMLElement>("[data-availability-filter]").forEach((filter) => {
+    const grid = filter.nextElementSibling as HTMLElement;
+    const buttons = [...filter.querySelectorAll<HTMLButtonElement>("[data-availability]")];
+    filter.hidden = false;
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      const availableOnly = button.dataset.availability === "available";
+      buttons.forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+      grid.querySelectorAll<HTMLElement>(".reference-catalogue-card[data-sold]").forEach((card) => { card.hidden = availableOnly; });
+    }));
+  });
+</script>

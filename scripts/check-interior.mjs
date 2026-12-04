@@ -35,7 +35,7 @@ for (const item of collectiveHidden ? [] : collective) {
 const sourceCards = [...source(333).referenceHtml.matchAll(/<a href="([^"]+)">\s*<img\b[^>]*src="([^"]+)"[^>]*>[\s\S]*?<h2[^>]*>([\s\S]*?)<\/h2>/g)];
 assert.ok(normalize(pages.gallery).includes(normalize(source(333).headings[0])));
 const cards = [...data.gallery.artists, ...data.gallery.artworks];
-const renderedCards = [...pages.gallery.matchAll(/<article class="reference-catalogue-card">([\s\S]*?)<\/article>/g)];
+const renderedCards = [...pages.gallery.matchAll(/<article class="reference-catalogue-card"(?: data-sold)?>([\s\S]*?)<\/article>/g)];
 assert.equal(data.gallery.artists.length, 15);
 assert.equal(data.gallery.artworks.length, 87);
 assert.equal(cards.length, 102);

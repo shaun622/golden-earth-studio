@@ -272,5 +272,17 @@ assert.equal(artworkCount, 88);
 assert.ok(!allUpdatedHtml.includes("Cup II, 2026") && !allUpdatedHtml.includes("/cup-ii/"), "Retired cup remains in rendered content");
 assert.ok(!sitemap.includes(retiredRoute), "Retired cup remains in sitemap");
 assert.ok(gallery.includes('src="/assets/artworks/james-galbraith-kirkpatrick/cup-i.webp"'), "James Gallery hover must use retained patterned Faceted Cup");
+// Buying: available works ask to buy (with an optional delivery postcode); sold works ask about similar pieces.
+const buyPage = html("/gallery/louis-vincent/plate/");
+assert.ok(buyPage.includes(">Buy this artwork</h2>") && buyPage.includes('name="postcode"') && buyPage.includes('name="intent" value="buy"'), "Available works must offer the buy form with a postcode field");
+assert.ok(buyPage.includes("I&#39;d like to buy Plate by Louis Vincent.") && !/<textarea[^>]*required[^>]*>I&#39;d like/.test(buyPage), "Buy form message must be pre-filled and optional");
+const soldPage = html("/gallery/louis-vincent/plate-ii/");
+assert.ok(soldPage.includes(">Ask about similar works by Louis Vincent</h2>") && soldPage.includes('name="intent" value="similar"') && !soldPage.includes('name="postcode"'), "Sold works must ask about similar works");
+assert.ok(!allUpdatedHtml.includes(">Enquire now</h2>"), "Old enquiry heading remains");
+// Gallery "Available" filter: every sold work's card is marked, and nothing else.
+const soldIds = fs.readdirSync("src/content/artworks", { recursive: true }).filter(file => String(file).endsWith(".md")).map(file => record(`src/content/artworks/${file}`).data).filter(data => data.sold).map(data => `/gallery/${data.id}/`);
+const markedCards = [...gallery.matchAll(/<article class="reference-catalogue-card" data-sold>[\s\S]*?href="([^"]+)"/g)].map(m => m[1]);
+assert.ok(gallery.includes('data-availability="available"'), "Gallery needs the Available filter");
+assert.deepEqual([...new Set(markedCards)].sort(), soldIds.filter(href => gallery.includes(`href="${href}"`)).sort(), "Sold markers on Gallery cards must match sold works");
 const pendingPhotos = Object.values(mediaSlots).filter(asset => asset.src === null).length;
 console.log(`Figma content audit passed: 12 artists, 21 retained and 50 added Gallery works, 50 new products, retired Cup II absent, exact biographies/facts, ${Object.keys(mediaSlots).length - pendingPhotos} supplied photos, ${pendingPhotos} actual blanks, forms, related links and sitemap.`);

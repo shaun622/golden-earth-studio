@@ -54,8 +54,8 @@ const landscape = artwork.artistSlug === "edie-evans";
           </dl>
           {hasDescription && <div class="figma-product-description"><slot /></div>}
           <section class="figma-enquiry" aria-labelledby="enquire-heading">
-            <h2 id="enquire-heading">Enquire now</h2>
-            <ContactForm variant="artwork" artworkId={artwork.id} artworkTitle={artwork.title} presentation="figma-2026" />
+            <h2 id="enquire-heading">{artwork.sold ? `Ask about similar works by ${artwork.artistName}` : "Buy this artwork"}</h2>
+            <ContactForm variant="artwork" artworkId={artwork.id} artworkTitle={artwork.title} artistName={artwork.artistName} intent={artwork.sold ? "similar" : "buy"} presentation="figma-2026" />
           </section>
         </div>
         <div class="figma-product-media" data-media-slot={asset.src ? asset.slot : undefined} style={Number.isFinite(stackAspect) ? `--stack-aspect: ${stackAspect.toFixed(4)}` : undefined}>
