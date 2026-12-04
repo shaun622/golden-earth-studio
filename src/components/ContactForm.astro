@@ -53,10 +53,6 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
         <span>Email*</span>
         <input type="email" name="email" autocomplete="email" required maxlength="254" placeholder={figma ? "Email Address" : undefined} />
       </label>
-      <label>
-        <span>Phone</span>
-        <input type="tel" name="phone" autocomplete="tel" maxlength="40" placeholder={figma ? "Phone Number" : undefined} />
-      </label>
       {intent === "buy" && (
         <label>
           <span>Postcode for a delivery quote</span>
