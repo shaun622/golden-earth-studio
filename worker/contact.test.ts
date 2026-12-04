@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { handleContact } from "./contact.ts";
 import catalogue from "./catalogue.generated.ts";
+import { validatePayload } from "./validation.ts";
+import { createEnquiryEmails } from "./email-templates.ts";
 
 const submissionId = "123e4567-e89b-42d3-a456-426614174000";
 const enabledEnv = {
@@ -173,7 +175,7 @@ test("new artist catalogue IDs route enquiries to their authoritative titles", a
     const response = await handleContact(request(payload({ variant: "artwork", artworkId, subject: "untrusted title" })), enabledEnv, successfulFetch(calls));
     assert.equal(response.status, 200, artworkId);
     const [email, confirmation] = JSON.parse(String(calls.find((call) => call.url.includes("resend"))?.init?.body));
-    assert.equal(email.subject, `Artwork enquiry: ${artwork.title} by ${artwork.artist}`);
+    assert.equal(email.subject, `Purchase request: ${artwork.title} by ${artwork.artist}`);
     assert.ok(email.text.includes(`Artwork: ${artwork.title} by ${artwork.artist}`));
     assert.ok(confirmation.text.includes(`Artwork: ${artwork.title} by ${artwork.artist}`));
   }
@@ -214,4 +216,17 @@ test("styled copies escape submitted content and preserve message line breaks", 
     assert.ok(email.text.includes(body.message));
     assert.match(email.html, /max-width:600px/);
   }
+});
+
+test("artwork purchase requests need no message and carry the delivery postcode", () => {
+  const buy = validatePayload(payload({ variant: "artwork", name: "Ada Lovelace", artworkId: "louis-vincent/plate", message: "", postcode: " sw19 5ab " }), catalogue);
+  assert.equal(buy.subject, "Purchase request: Plate by Louis Vincent");
+  assert.equal(buy.message, "I'd like to buy Plate by Louis Vincent.");
+  assert.equal(buy.postcode, "SW19 5AB");
+  const [studio] = createEnquiryEmails(buy, "https://goldenearthstudio.co.uk", { from: "studio@example.com", to: "studio@example.com" });
+  assert.ok(studio.text.includes("Delivery postcode: SW19 5AB"));
+  assert.ok(studio.html.includes("Purchase request"));
+  const similar = validatePayload(payload({ variant: "artwork", name: "Ada Lovelace", artworkId: "louis-vincent/plate-ii", intent: "similar", message: "" }), catalogue);
+  assert.equal(similar.subject, "Similar works enquiry: Plate II by Louis Vincent");
+  assert.throws(() => validatePayload(payload({ message: "" }), catalogue), /message/);
 });

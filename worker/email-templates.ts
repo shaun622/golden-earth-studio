@@ -79,6 +79,7 @@ export function createEnquiryEmails(payload: ContactPayload, origin: string, rou
     ...(payload.name ? [["Name", payload.name]] : []),
     ["Email", payload.email],
     ...(payload.phone ? [["Phone", payload.phone]] : []),
+    ...(payload.postcode ? [["Delivery postcode", payload.postcode]] : []),
     ...(artwork ? [["Artwork", artworkDescription]] : []),
     ["Subject", payload.subject],
   ];
@@ -89,7 +90,7 @@ export function createEnquiryEmails(payload: ContactPayload, origin: string, rou
     from: routing.from, to: [routing.to], reply_to: payload.email, subject: payload.subject,
     text: `${site.name}\nNew website enquiry\n\n${textDetails}\nSource: ${origin}${payload.sourcePath}\n\nMessage:\n${payload.message}\n\nReply to ${payload.email}\n\n${contactFooter}`,
     html: template({
-      kind: artwork ? "Artwork enquiry" : payload.variant === "commission" ? "Bespoke commission enquiry" : "Studio enquiry",
+      kind: artwork ? (payload.intent === "similar" ? "Similar works enquiry" : "Purchase request") : payload.variant === "commission" ? "Bespoke commission enquiry" : "Studio enquiry",
       title: "A new enquiry.",
       introduction: "A new message has arrived through the Golden Earth Studio website. The enquiry details are below.",
       preheader: `A new enquiry${payload.name ? ` from ${payload.name}` : ""}: ${payload.subject}`,

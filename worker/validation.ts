@@ -5,6 +5,8 @@ export type ContactPayload = {
   name: string;
   email: string;
   phone?: string;
+  postcode?: string;
+  intent?: "buy" | "similar";
   subject: string;
   message: string;
   artworkId?: string;
@@ -69,20 +71,25 @@ export function validatePayload(input: Record<string, unknown>, catalogue: Reado
   const email = stringField(input, "email", 254);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ContactError(400, "invalid_email", "Please provide a valid email address.");
   const phone = stringField(input, "phone", 40, false) || undefined;
-  const message = stringField(input, "message", 4000);
+  const postcode = stringField(input, "postcode", 12, false).toUpperCase() || undefined;
+  let message = stringField(input, "message", 4000, variant === "artwork" ? false : true);
   const sourcePath = stringField(input, "sourcePath", 300);
   if (!sourcePath.startsWith("/") || sourcePath.startsWith("//")) throw new ContactError(400, "invalid_source", "Unknown source page.");
   const submissionId = stringField(input, "submissionId", 64);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(submissionId)) throw new ContactError(400, "invalid_submission", "Please refresh the page and try again.");
   const turnstileToken = stringField(input, "turnstileToken", 2048);
   let artworkId: string | undefined;
+  let intent: ContactPayload["intent"];
   let subject = stringField(input, "subject", 160, false) || "Website enquiry";
   if (variant === "artwork") {
     artworkId = stringField(input, "artworkId", 160);
     const artwork = catalogue[artworkId];
     if (!artwork) throw new ContactError(400, "unknown_artwork", "This artwork could not be identified.");
-    subject = `Artwork enquiry: ${artwork.title} by ${artwork.artist}`;
+    intent = input.intent === "similar" ? "similar" : "buy";
+    const work = `${artwork.title} by ${artwork.artist}`;
+    subject = intent === "similar" ? `Similar works enquiry: ${work}` : `Purchase request: ${work}`;
+    if (!message) message = intent === "similar" ? `I'm interested in works similar to ${work}.` : `I'd like to buy ${work}.`;
   }
   if (variant === "commission" && subject === "Website enquiry") subject = "Bespoke commission enquiry";
-  return { variant, name, email, phone, subject, message, artworkId, sourcePath, submissionId, turnstileToken };
+  return { variant, name, email, phone, postcode, intent, subject, message, artworkId, sourcePath, submissionId, turnstileToken };
 }
