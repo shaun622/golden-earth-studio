@@ -13,7 +13,7 @@ export async function getStaticPaths() {
 
 const { artist } = Astro.props;
 const { Content } = await render(artist);
-const artworks = await getCollection("artworks");
+const artworks = (await getCollection("artworks")).filter((entry) => !entry.data.hidden);
 const artworkById = new Map(artworks.map((entry) => [entry.data.id, entry.data]));
 const artistArtworks = artist.data.artworkIds.map((id) => artworkById.get(id)).filter((work): work is NonNullable<typeof work> => Boolean(work));
 ---

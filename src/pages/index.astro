@@ -23,7 +23,7 @@ const homeArtists = galleryOrder.artistOrder.flatMap((slug) => {
   const portrait = artist && resolveMedia(artist.portrait).src;
   return artist && portrait ? [{ name: artist.name, discipline: artist.discipline, portrait, href: `/gallery/${slug}/` }] : [];
 }).sort((a, b) => a.name.localeCompare(b.name));
-const byId = new Map((await getCollection("artworks")).map((entry) => [entry.data.id, entry.data]));
+const byId = new Map((await getCollection("artworks")).filter((entry) => !entry.data.hidden).map((entry) => [entry.data.id, entry.data]));
 const featuredWorks = featuredIds.flatMap((id) => {
   const work = byId.get(id);
   const image = work && mediaSource(work.cardImage || work.mainImage);

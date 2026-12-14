@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { hiddenArtworkRoutes } from "./hidden-artworks.mjs";
 import path from "node:path";
 import catalogue from "../worker/catalogue.generated.ts";
 import { mediaSlots, resolveMedia } from "../src/data/media.ts";
@@ -32,8 +33,8 @@ assert.deepEqual(order.artistOrder, expectedArtists);
 assert.deepEqual(interior.gallery.artists.map(card => card.href.split("/")[2]), expectedArtists);
 // The 21 original works follow 50 works added in 2026; cards are shuffled in the browser.
 assert.equal(interior.gallery.artworks.length, 87);
-for (const card of interior.gallery.artworks) assert.ok(fs.existsSync(`dist${card.href}index.html`), `Broken Artworks tab link ${card.href}`);
-assert.equal([...gallery.matchAll(/<article class="reference-catalogue-card"/g)].length, 102);
+for (const card of interior.gallery.artworks.filter(card => !hiddenArtworkRoutes.has(card.href))) assert.ok(fs.existsSync(`dist${card.href}index.html`), `Broken Artworks tab link ${card.href}`);
+assert.equal([...gallery.matchAll(/<article class="reference-catalogue-card"/g)].length, 102 - hiddenArtworkRoutes.size);
 assert.ok(gallery.indexOf('id="artwork-tab"') < gallery.indexOf('id="artists-tab"'));
 assert.equal(ledger.generated.length, 130);
 assert.equal(Object.keys(catalogue).length, 88);

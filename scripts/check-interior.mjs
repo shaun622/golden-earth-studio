@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { hiddenArtworkRoutes, assertHiddenArtworksRedirect } from "./hidden-artworks.mjs";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const source = (id) => JSON.parse(read(`docs/reference/content/${id}.json`));
@@ -39,13 +40,15 @@ const renderedCards = [...pages.gallery.matchAll(/<article class="reference-cata
 assert.equal(data.gallery.artists.length, 15);
 assert.equal(data.gallery.artworks.length, 87);
 assert.equal(cards.length, 102);
-assert.equal(renderedCards.length, 102);
+assert.equal(renderedCards.length, 102 - hiddenArtworkRoutes.size);
+assertHiddenArtworksRedirect();
 const expectedHovers = [...new Map([...read("docs/reference/styles/post-333.css").matchAll(/\/\* Start custom CSS for image, class: \.elementor-element-([^ ]+)[\s\S]*?background-image:\s*url\('([^']+)'\)/g)].map((m) => [m[1], m[2]])).values()];
 // The Figma change deliberately appends four artists and changes Adam's medium.
 // All original URLs/hovers remain covered, matched by stable destination.
 // Jihyun's seated portrait from the existing home assets matches the Figma frame.
 for (const [index, original] of sourceCards.entries()) {
   const href = new URL(original[1]).pathname;
+  if (hiddenArtworkRoutes.has(href)) continue;
   const card = cards.find((item) => item.href === href);
   assert.ok(card, `Missing original card ${href}`);
   // Deliberate label changes from the WordPress source: Adam's medium, Alexandra's GES#1 rename,
