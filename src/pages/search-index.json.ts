@@ -6,7 +6,7 @@ import { mediaSource } from "../data/media";
 export const GET: APIRoute = async () => {
   const artists = (await getCollection("artists")).filter((artist) => artist.data.listedInGallery);
   const listed = new Set(artists.map((artist) => artist.data.slug));
-  const artworks = (await getCollection("artworks")).filter((artwork) => listed.has(artwork.data.artistSlug));
+  const artworks = (await getCollection("artworks")).filter((artwork) => listed.has(artwork.data.artistSlug) && !artwork.data.hidden);
 
   const items = [
     ...artists

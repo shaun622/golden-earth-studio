@@ -7,7 +7,10 @@ import content from "../../data/interior.generated.json";
 import "../../styles/reference-pages.css";
 import "../../styles/gallery-2026.css";
 import { getCollection } from "astro:content";
-const soldHrefs = new Set((await getCollection("artworks")).filter((entry) => entry.data.sold).map((entry) => `/gallery/${entry.data.id}/`));
+const allArtworks = await getCollection("artworks");
+const soldHrefs = new Set(allArtworks.filter((entry) => entry.data.sold).map((entry) => `/gallery/${entry.data.id}/`));
+// Works marked hidden are taken off the site for now without deleting them.
+const hiddenHrefs = new Set(allArtworks.filter((entry) => entry.data.hidden).map((entry) => `/gallery/${entry.data.id}/`));
 ---
 <InteriorLayout className="reference-interior figma-interior" title="Gallery" description="Explore the artists who transform construction by-products into fine art and functional ware.">
   <main id="content" class="interior-main gallery-reference">
@@ -20,7 +23,7 @@ const soldHrefs = new Set((await getCollection("artworks")).filter((entry) => en
           <span class="gallery-tab-separator" aria-hidden="true">|</span>
           <button type="button" aria-pressed="false" data-availability="available">Available</button>
         </div>
-        <div class="reference-catalogue" data-gallery-shuffle>{content.gallery.artworks.map((card) => <CatalogueCard {...card} sold={soldHrefs.has(card.href)} />)}</div>
+        <div class="reference-catalogue" data-gallery-shuffle>{content.gallery.artworks.filter((card) => !hiddenHrefs.has(card.href)).map((card) => <CatalogueCard {...card} sold={soldHrefs.has(card.href)} />)}</div>
       </div>
     </GalleryTabs>
     <FigmaCommission />

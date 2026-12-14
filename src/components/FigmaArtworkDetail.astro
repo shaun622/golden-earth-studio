@@ -11,7 +11,7 @@ import "../styles/gallery-2026.css";
 import sharp from "sharp";
 interface Props { artwork: CollectionEntry<"artworks">["data"]; }
 const { artwork } = Astro.props;
-const related = relatedPool(artwork, (await getCollection("artworks")).map((entry) => entry.data)).map((work) => ({
+const related = relatedPool(artwork, (await getCollection("artworks")).filter((entry) => !entry.data.hidden).map((entry) => entry.data)).map((work) => ({
   href: `/gallery/${work.id}/`,
   title: work.year ? `${work.title}, ${work.year}` : work.title,
   artist: work.artistName,

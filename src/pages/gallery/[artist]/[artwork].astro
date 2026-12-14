@@ -8,7 +8,7 @@ import FigmaArtworkDetail from "../../../components/FigmaArtworkDetail.astro";
 import { mediaSource } from "../../../data/media";
 
 export async function getStaticPaths() {
-  const artworks = await getCollection("artworks");
+  const artworks = (await getCollection("artworks")).filter((artwork) => !artwork.data.hidden);
   return artworks.map((artwork) => ({ params: { artist: artwork.data.artistSlug, artwork: artwork.data.slug }, props: { artwork } }));
 }
 

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { hiddenArtworkRoutes } from "./hidden-artworks.mjs";
 
 const root = process.cwd();
 const dist = path.join(root, "dist");
@@ -17,6 +18,7 @@ function publicFile(urlPath) {
 }
 
 for (const route of ledger.generated) {
+  if (hiddenArtworkRoutes.has(route)) continue;
   if (!fs.existsSync(routeFile(route))) errors.push(`Missing generated route: ${route}`);
 }
 for (const route of ledger.notFound) {
