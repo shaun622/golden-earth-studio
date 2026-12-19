@@ -1,0 +1,294 @@
+import { DurableObject } from "cloudflare:workers";
+
+/*
+ * Private Instagram planner for the studio team (/studio/).
+ * Everything is stored in one SQLite-backed Durable Object (free plan, no extra setup).
+ * Each person signs in with their own password. STUDIO_USERS lists them as
+ * "Name|email|role|salt|hash" separated by ";", where hash is PBKDF2-SHA256 (100,000 rounds) of the password,
+ * so the public repository never holds a password. Only the "approver" role can approve or ask for changes.
+ * The email is used only to tell the other person when a post needs approval or has been approved.
+ */
+
+export const POST_TYPES = ["grid", "carousel", "reel", "story"] as const;
+export const STATUSES = ["draft", "waiting", "approved", "changes", "posted"] as const;
+export type PostType = typeof POST_TYPES[number];
+export type Status = typeof STATUSES[number];
+export type Media = { url: string; kind: "photo" | "video" };
+export type Note = { at: number; by: string; kind: "comment" | "status"; text: string };
+export type Post = {
+  id: string; type: PostType; publishAt: string; media: Media[]; cover: string; caption: string;
+  collaborators: string; tags: string; credits: string; location: string; artwork: string;
+  status: Status; notes: Note[]; createdBy: string; updatedAt: number;
+};
+export type StudioEvent = { id: string; title: string; start: string; end: string; notes: string; updatedAt: number };
+
+const SESSION_DAYS = 60;
+const MAX_FAILURES = 10; // wrong passwords in 15 minutes before sign-in pauses
+const jsonHeaders = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders, ...headers } });
+const fail = (status: number, message: string) => json({ ok: false, message }, status);
+
+type User = { name: string; email: string; approver: boolean; salt: string; hash: string };
+export function parseUsers(value: string | undefined): User[] {
+  return (value || "").split(";").map((entry) => entry.trim().split("|")).filter((parts) => parts.length === 5)
+    .map(([name, email, role, salt, hash]) => ({ name, email: email.toLowerCase(), approver: role === "approver", salt, hash }));
+}
+
+export async function hashPassword(password: string, salt: string) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100_000 }, key, 256);
+  return [...new Uint8Array(bits)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function sameText(a: string, b: string) {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return difference === 0;
+}
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+
+async function sha256(value: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return [...bytes].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export class StudioStore extends DurableObject<Env> {
+  sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS failures (at INTEGER);
+      CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER);
+      CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, data TEXT);`);
+  }
+
+  /** True while sign-in is paused after too many wrong passwords. */
+  isLocked() {
+    const since = Date.now() - 15 * 60_000;
+    this.sql.exec("DELETE FROM failures WHERE at < ?", since);
+    return (this.sql.exec<{ n: number }>("SELECT COUNT(*) AS n FROM failures").one().n) >= MAX_FAILURES;
+  }
+
+  recordFailure() { this.sql.exec("INSERT INTO failures (at) VALUES (?)", Date.now()); }
+
+  async startSession(name: string): Promise<string> {
+    const token = randomToken();
+    this.sql.exec("INSERT INTO sessions (hash, email, expires) VALUES (?, ?, ?)", await sha256(token), name, Date.now() + SESSION_DAYS * 86_400_000);
+    this.sql.exec("DELETE FROM sessions WHERE expires < ?", Date.now());
+    return token;
+  }
+
+  async session(token: string): Promise<string | null> {
+    const row = this.sql.exec<{ email: string; expires: number }>("SELECT email, expires FROM sessions WHERE hash = ?", await sha256(token)).toArray()[0];
+    return row && row.expires > Date.now() ? row.email : null;
+  }
+
+  async endSession(token: string) {
+    this.sql.exec("DELETE FROM sessions WHERE hash = ?", await sha256(token));
+  }
+
+  all() {
+    const posts = this.sql.exec<{ data: string }>("SELECT data FROM posts").toArray().map((row) => JSON.parse(row.data) as Post);
+    const events = this.sql.exec<{ data: string }>("SELECT data FROM events").toArray().map((row) => JSON.parse(row.data) as StudioEvent);
+    return { posts, events };
+  }
+
+  getPost(id: string): Post | null {
+    const row = this.sql.exec<{ data: string }>("SELECT data FROM posts WHERE id = ?", id).toArray()[0];
+    return row ? JSON.parse(row.data) as Post : null;
+  }
+
+  putPost(post: Post) {
+    this.sql.exec("INSERT OR REPLACE INTO posts (id, data) VALUES (?, ?)", post.id, JSON.stringify(post));
+    return post;
+  }
+
+  deletePost(id: string) { this.sql.exec("DELETE FROM posts WHERE id = ?", id); }
+
+  putEvent(event: StudioEvent) {
+    this.sql.exec("INSERT OR REPLACE INTO events (id, data) VALUES (?, ?)", event.id, JSON.stringify(event));
+    return event;
+  }
+
+  deleteEvent(id: string) { this.sql.exec("DELETE FROM events WHERE id = ?", id); }
+}
+
+const store = (env: Env) => env.STUDIO.get(env.STUDIO.idFromName("golden-earth-studio")) as unknown as DurableObjectStub<StudioStore>;
+
+function cookie(request: Request, name: string) {
+  return (request.headers.get("cookie") || "").split(/;\s*/).find((part) => part.startsWith(`${name}=`))?.slice(name.length + 1) || "";
+}
+
+function sessionCookie(request: Request, token: string, maxAge: number) {
+  const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
+  return `ges_studio=${token}; Path=/api/studio; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure}`;
+}
+
+async function sendMail(env: Env, to: string[], subject: string, body: string, link?: string) {
+  if (!env.RESEND_API_KEY) {
+    console.log(JSON.stringify({ event: "studio_email_skipped", to, subject, body }));
+    return true;
+  }
+  const html = `<div style="font:16px/1.6 Georgia,serif;color:#595952;max-width:520px">${body.split("\n").map((line) => `<p>${line.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</p>`).join("")}${link ? `<p><a href="${link}" style="color:#595952">Open the studio planner</a></p>` : ""}<p style="font-size:13px;color:#8a887f">Golden Earth Studio</p></div>`;
+  const response = await fetch("https://api.resend.com/emails", {
+    method: "POST", signal: AbortSignal.timeout(8000),
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+    body: JSON.stringify({ from: env.CONTACT_FROM, to, subject, text: `${body}${link ? `\n\n${link}` : ""}`, html }),
+  }).catch(() => null);
+  return Boolean(response?.ok);
+}
+
+function cleanMedia(value: unknown): Media[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 20).flatMap((item) => {
+    const url = text((item as Media)?.url, 600);
+    if (!/^https:\/\//.test(url)) return [];
+    return [{ url, kind: (item as Media).kind === "video" ? "video" : "photo" }];
+  });
+}
+
+const statusLabel: Record<Status, string> = { draft: "Draft", waiting: "Waiting for approval", approved: "Approved", changes: "Changes needed", posted: "Posted" };
+
+function describe(post: Post) {
+  const when = new Date(post.publishAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Europe/London" });
+  const first = post.caption.split("\n")[0].slice(0, 80) || "(no caption yet)";
+  return `${post.type[0].toUpperCase()}${post.type.slice(1)} for ${when}: "${first}"`;
+}
+
+async function readBody(request: Request) {
+  if ((request.headers.get("content-type") || "").split(";")[0] !== "application/json") throw new Error("json");
+  const body = await request.text();
+  if (body.length > 64 * 1024) throw new Error("size");
+  return JSON.parse(body) as Record<string, unknown>;
+}
+
+export async function handleStudio(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/^\/api\/studio/, "") || "/";
+  const users = parseUsers(env.STUDIO_USERS);
+  if (!users.length || !env.STUDIO) return fail(503, "The studio planner is not set up yet.");
+  if (request.method !== "GET") {
+    const origin = request.headers.get("origin");
+    if (!origin || origin !== url.origin) return fail(403, "Please use the planner page.");
+  }
+  let body: Record<string, unknown> = {};
+  if (request.method === "POST" || request.method === "PUT") {
+    try { body = await readBody(request); } catch { return fail(400, "The request could not be read."); }
+  }
+  const db = store(env);
+
+  if (path === "/login" && request.method === "POST") {
+    if (await db.isLocked()) return fail(429, "Too many wrong passwords. Please wait 15 minutes and try again.");
+    const password = text(body.password, 200);
+    let match: User | undefined;
+    // Check every user so the time taken doesn't reveal anything.
+    for (const user of users) if (sameText(await hashPassword(password, user.salt), user.hash)) match = user;
+    if (!match) {
+      await db.recordFailure();
+      return fail(401, "That password didn't work.");
+    }
+    const token = await db.startSession(match.name);
+    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, token, SESSION_DAYS * 86_400) });
+  }
+
+  const token = cookie(request, "ges_studio");
+  const name = token ? await db.session(token) : null;
+  const me = users.find((user) => user.name === name);
+  if (!me) return fail(401, "Please sign in.");
+  const email = me.name;
+  const isApprover = me.approver;
+  const otherEmails = users.filter((user) => user !== me).map((user) => user.email).filter(Boolean);
+  const approverEmails = users.filter((user) => user !== me && user.approver).map((user) => user.email).filter(Boolean);
+
+  if (path === "/logout" && request.method === "POST") {
+    await db.endSession(token);
+    return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
+  }
+  if (path === "/data" && request.method === "GET") {
+    return json({ ok: true, me: { name: me.name, approver: isApprover }, ...(await db.all()) });
+  }
+
+  const postMatch = path.match(/^\/posts(?:\/([a-z0-9-]{8,40}))?(\/status|\/comment)?$/);
+  if (postMatch) {
+    const [, id, action] = postMatch;
+    const existing = id ? await db.getPost(id) : null;
+    if (id && !existing) return fail(404, "That post no longer exists.");
+    const link = `${url.origin}/studio/#post-${id || ""}`;
+
+    if (request.method === "DELETE" && existing && !action) {
+      await db.deletePost(existing.id);
+      return json({ ok: true });
+    }
+    if (request.method === "POST" && action === "/comment" && existing) {
+      const note = text(body.text, 2000);
+      if (!note) return fail(400, "Please write a comment.");
+      existing.notes.push({ at: Date.now(), by: email, kind: "comment", text: note });
+      existing.updatedAt = Date.now();
+      return json({ ok: true, post: await db.putPost(existing) });
+    }
+    if (request.method === "POST" && action === "/status" && existing) {
+      const next = body.status as Status;
+      if (!STATUSES.includes(next)) return fail(400, "Unknown status.");
+      if ((next === "approved" || next === "changes") && !isApprover) return fail(403, "Only the approver can do that.");
+      const note = text(body.text, 2000);
+      if (next === "changes" && !note) return fail(400, "Please say what needs changing.");
+      existing.status = next;
+      existing.notes.push({ at: Date.now(), by: email, kind: "status", text: note ? `${statusLabel[next]}: ${note}` : statusLabel[next] });
+      existing.updatedAt = Date.now();
+      await db.putPost(existing);
+      const others = otherEmails;
+      if (next === "waiting") {
+        const to = approverEmails;
+        if (to.length) await sendMail(env, to, "A post is waiting for your approval", `${describe(existing)}\nPlease have a look and approve it or ask for changes.`, link);
+      } else if ((next === "approved" || next === "changes") && others.length) {
+        await sendMail(env, others, next === "approved" ? "Post approved" : "Changes needed on a post", `${describe(existing)}\n${next === "approved" ? "It has been approved." : `Changes needed: ${note}`}`, link);
+      }
+      return json({ ok: true, post: existing });
+    }
+    if ((request.method === "POST" && !id) || (request.method === "PUT" && existing && !action)) {
+      const type = POST_TYPES.includes(body.type as PostType) ? body.type as PostType : "grid";
+      const publishAt = text(body.publishAt, 30);
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(publishAt)) return fail(400, "Please choose a date and time.");
+      const post: Post = {
+        id: existing?.id || crypto.randomUUID(), type, publishAt, media: cleanMedia(body.media), cover: text(body.cover, 600),
+        caption: text(body.caption, 2200), collaborators: text(body.collaborators, 300), tags: text(body.tags, 500),
+        credits: text(body.credits, 300), location: text(body.location, 120), artwork: text(body.artwork, 200),
+        status: existing?.status || "draft", notes: existing?.notes || [], createdBy: existing?.createdBy || email, updatedAt: Date.now(),
+      };
+      // An approved post that is edited goes back for approval, so nothing changes unseen.
+      const changed = existing && JSON.stringify({ ...existing, notes: 0, updatedAt: 0, status: 0 }) !== JSON.stringify({ ...post, notes: 0, updatedAt: 0, status: 0 });
+      if (changed && existing!.status === "approved" && !isApprover) {
+        post.status = "waiting";
+        post.notes.push({ at: Date.now(), by: email, kind: "status", text: "Edited after approval, so it's waiting for approval again" });
+        const to = approverEmails;
+        if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/studio/#post-${post.id}`);
+      }
+      return json({ ok: true, post: await db.putPost(post) });
+    }
+  }
+
+  const eventMatch = path.match(/^\/events(?:\/([a-z0-9-]{8,40}))?$/);
+  if (eventMatch) {
+    const id = eventMatch[1];
+    if (request.method === "DELETE" && id) {
+      await db.deleteEvent(id);
+      return json({ ok: true });
+    }
+    if ((request.method === "POST" && !id) || (request.method === "PUT" && id)) {
+      const title = text(body.title, 160);
+      const start = text(body.start, 10);
+      const end = text(body.end, 10) || start;
+      if (!title || !/^\d{4}-\d{2}-\d{2}$/.test(start) || !/^\d{4}-\d{2}-\d{2}$/.test(end) || end < start) return fail(400, "Please give the event a name and dates.");
+      return json({ ok: true, event: await db.putEvent({ id: id || crypto.randomUUID(), title, start, end, notes: text(body.notes, 2000), updatedAt: Date.now() }) });
+    }
+  }
+  return fail(404, "Not found.");
+}

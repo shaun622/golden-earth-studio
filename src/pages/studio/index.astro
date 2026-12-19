@@ -1,0 +1,148 @@
+---
+import { getCollection } from "astro:content";
+import InteriorLayout from "../../layouts/InteriorLayout.astro";
+import "../../styles/gallery-2026.css";
+import "../../styles/studio.css";
+
+// Private Instagram planner. The page itself holds no posts: everything loads from /api/studio after sign-in.
+const artworks = (await getCollection("artworks"))
+  .filter((entry) => !entry.data.hidden)
+  .map((entry) => ({ value: `/gallery/${entry.data.id}/`, label: `${entry.data.title} — ${entry.data.artistName}` }))
+  .sort((a, b) => a.label.localeCompare(b.label));
+---
+<InteriorLayout className="figma-interior" title="Studio planner" description="Private planner for Golden Earth Studio.">
+  <main id="content" class="studio" data-studio>
+    <h1 class="studio-heading">Instagram planner</h1>
+    <div class="studio-me" data-me hidden><span data-me-name></span><button type="button" class="studio-link" data-logout>Sign out</button></div>
+
+    <section class="studio-login" data-login hidden>
+      <form data-login-form>
+        <label><span>Password</span><input type="password" name="password" autocomplete="current-password" required /></label>
+        <button type="submit" class="studio-button">Open planner</button>
+      </form>
+      <p class="studio-message" data-login-message aria-live="polite"></p>
+    </section>
+
+    <div class="studio-main" data-app hidden>
+      <div class="studio-toolbar">
+        <nav class="studio-tabs" role="tablist" aria-label="Planner views">
+          <button type="button" role="tab" data-view="calendar" aria-selected="true">Calendar</button>
+          <button type="button" role="tab" data-view="upcoming" aria-selected="false">Upcoming</button>
+          <button type="button" role="tab" data-view="grid" aria-selected="false">Grid preview</button>
+        </nav>
+        <div class="studio-actions">
+          <button type="button" class="studio-button" data-new-event>Add event</button>
+          <button type="button" class="studio-button" data-new-post>New post</button>
+        </div>
+      </div>
+      <p class="studio-waiting" data-waiting hidden></p>
+
+      <section data-panel="calendar">
+        <div class="studio-month">
+          <button type="button" class="studio-button" data-month="-1" aria-label="Previous month">‹</button>
+          <h2 data-month-label></h2>
+          <button type="button" class="studio-button" data-month="1" aria-label="Next month">›</button>
+          <button type="button" class="studio-link" data-month="0">Today</button>
+        </div>
+        <div class="studio-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+        <div class="studio-calendar" data-calendar></div>
+        <p class="studio-legend"><span class="studio-chip studio-chip--event">Event</span> Click a day to add a post or event there.</p>
+      </section>
+
+      <section data-panel="upcoming" hidden>
+        <div class="studio-filters" data-filters role="group" aria-label="Filter by status">
+          <button type="button" aria-pressed="true" data-filter="all">All</button>
+          <button type="button" aria-pressed="false" data-filter="draft">Draft</button>
+          <button type="button" aria-pressed="false" data-filter="waiting">Waiting for approval</button>
+          <button type="button" aria-pressed="false" data-filter="changes">Changes needed</button>
+          <button type="button" aria-pressed="false" data-filter="approved">Approved</button>
+          <button type="button" aria-pressed="false" data-filter="posted">Posted</button>
+        </div>
+        <ol class="studio-list" data-list></ol>
+      </section>
+
+      <section data-panel="grid" hidden>
+        <p class="studio-hint">Upcoming grid posts, carousels and reels in the order they'll appear on the profile, newest first. Stories don't appear on the grid.</p>
+        <div class="studio-phone studio-phone--grid">
+          <div class="studio-profile"><span class="studio-avatar">GE</span><strong>goldenearthstudio</strong></div>
+          <div class="studio-grid" data-grid></div>
+        </div>
+      </section>
+    </div>
+
+    <dialog class="studio-dialog" data-post-dialog>
+      <form method="dialog" class="studio-editor" data-post-form>
+        <div class="studio-editor-head">
+          <h2 data-post-title>New post</h2>
+          <span class="studio-status" data-post-status></span>
+          <button type="button" class="studio-link" data-close>Close</button>
+        </div>
+        <div class="studio-editor-body">
+          <div class="studio-fields">
+            <fieldset class="studio-types">
+              <legend>Type</legend>
+              <label><input type="radio" name="type" value="grid" checked /> Grid post</label>
+              <label><input type="radio" name="type" value="carousel" /> Carousel</label>
+              <label><input type="radio" name="type" value="reel" /> Reel</label>
+              <label><input type="radio" name="type" value="story" /> Story</label>
+            </fieldset>
+            <label><span>Date and time it goes up</span><input type="datetime-local" name="publishAt" required /></label>
+            <div class="studio-media">
+              <span class="studio-field-label">Images or video</span>
+              <p class="studio-hint">Paste a Google Drive link for each file, in order. In Drive, set sharing to "Anyone with the link".</p>
+              <ol data-media-list></ol>
+              <button type="button" class="studio-link" data-add-media>+ Add another image or video</button>
+            </div>
+            <label data-cover-field hidden><span>Reel cover image (Google Drive link)</span><input type="url" name="cover" placeholder="https://drive.google.com/…" /></label>
+            <label><span>Caption <small data-caption-count>0 / 2,200</small></span><textarea name="caption" rows="8" maxlength="2200"></textarea></label>
+            <label><span>Collaborators (Collab invite)</span><input type="text" name="collaborators" placeholder="@sixsenseslondon, @eleanorherbosch" /></label>
+            <label><span>People to tag</span><input type="text" name="tags" placeholder="@zahedtajeddin" /></label>
+            <label><span>Photo / video credit</span><input type="text" name="credits" placeholder="🎥 by @eleanabazu" /></label>
+            <label><span>Location</span><input type="text" name="location" placeholder="Six Senses London" /></label>
+            <label><span>Linked artwork</span>
+              <select name="artwork">
+                <option value="">None</option>
+                {artworks.map((artwork) => <option value={artwork.value}>{artwork.label}</option>)}
+              </select>
+            </label>
+          </div>
+          <div class="studio-preview-wrap">
+            <span class="studio-field-label">Preview</span>
+            <div class="studio-phone" data-preview></div>
+            <div class="studio-notes">
+              <span class="studio-field-label">Comments and history</span>
+              <ol data-notes></ol>
+              <div class="studio-comment" data-comment-box hidden>
+                <textarea rows="2" data-comment placeholder="Add a comment"></textarea>
+                <button type="button" class="studio-button" data-add-comment>Comment</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="studio-editor-foot">
+          <button type="button" class="studio-link studio-link--danger" data-delete-post hidden>Delete post</button>
+          <p class="studio-message" data-post-message aria-live="polite"></p>
+          <div class="studio-foot-actions" data-post-actions></div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="studio-dialog studio-dialog--small" data-event-dialog>
+      <form method="dialog" class="studio-editor" data-event-form>
+        <div class="studio-editor-head"><h2 data-event-title>New event</h2><button type="button" class="studio-link" data-close>Close</button></div>
+        <div class="studio-fields">
+          <label><span>Event</span><input type="text" name="title" required maxlength="160" placeholder="Circularity opening" /></label>
+          <label><span>Starts</span><input type="date" name="start" required /></label>
+          <label><span>Ends</span><input type="date" name="end" /></label>
+          <label><span>Notes</span><textarea name="notes" rows="3"></textarea></label>
+        </div>
+        <div class="studio-editor-foot">
+          <button type="button" class="studio-link studio-link--danger" data-delete-event hidden>Delete event</button>
+          <p class="studio-message" data-event-message aria-live="polite"></p>
+          <div class="studio-foot-actions"><button type="submit" class="studio-button">Save event</button></div>
+        </div>
+      </form>
+    </dialog>
+  </main>
+  <script>import "../../scripts/studio";</script>
+</InteriorLayout>

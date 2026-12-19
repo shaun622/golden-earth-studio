@@ -1,0 +1,177 @@
+/* Studio planner. Built only from the site's own Figma 2026 vocabulary:
+   paper #f2f2f2, ink #595952, copy #808080, rules #a7a79f, fields #e7e7e7,
+   Baskervville (var(--serif)) for titles and Gill Sans Light (var(--body)) for copy. */
+.studio { width: var(--page-width); margin: 0 auto; padding: 110px 0 90px; color: #808080; }
+.studio [hidden] { display: none !important; }
+.studio-heading { margin: 0 0 12px; font: 400 24px/1.5 var(--serif); color: #808080; }
+.studio-me { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; margin: 0 0 44px; font: 300 14px/1.5 var(--body); }
+
+/* Links and buttons copy the enquiry form's Send button and the gallery's text links. */
+.studio-link { padding: 0; border: 0; background: none; color: inherit; font: 300 14px/1.5 var(--body); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.studio-link--danger { color: #8f4a3c; }
+.studio-button { min-height: 44px; padding: 7px 14px; border: 0; border-radius: 6px; background: #e7e7e7; color: #595952; font: 300 16px/1.5 var(--body); cursor: pointer; }
+.studio-button:hover, .studio-button:focus-visible { background: #dcdcd9; }
+.studio-button:disabled { opacity: .6; cursor: wait; }
+
+/* Sign in sits in the same 335px column as the artwork enquiry form. */
+.studio-login { max-width: 335px; }
+.studio-login form, .studio-fields { display: grid; gap: 18px; }
+.studio label > span, .studio-field-label, .studio legend { display: block; margin: 0 0 6px; font: 300 14px/1.5 var(--body); color: #808080; }
+.studio label small { margin-left: 8px; font-size: 12px; }
+.studio input[type="text"], .studio input[type="url"], .studio input[type="password"], .studio input[type="date"], .studio input[type="datetime-local"], .studio select, .studio textarea {
+  width: 100%; min-height: 44px; padding: 11px 14px; border: 0; border-radius: 8px; background: #e7e7e7; color: #595952; font: 400 14px/1.5 var(--serif);
+}
+.studio textarea { resize: vertical; }
+.studio ::placeholder { color: #74746d; opacity: 1; }
+.studio-message { min-height: 21px; margin: 0; font: 300 14px/1.5 var(--body); }
+
+/* View switch uses the gallery's "Artwork | Artists" tab style. */
+.studio-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #a7a79f; }
+.studio-tabs, .studio-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+.studio-tabs button, .studio-filters button { padding: 0 0 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: #595952; font: 400 14px/1.5 var(--serif); cursor: pointer; }
+.studio-tabs button[aria-selected="true"], .studio-filters button[aria-pressed="true"] { border-bottom-color: currentColor; }
+.studio-actions { display: flex; gap: 12px; }
+.studio-waiting { margin: 20px 0 0; font: 300 14px/1.5 var(--body); }
+.studio-waiting .studio-link { color: #595952; }
+.studio-hint { margin: 0 0 12px; font: 300 14px/24px var(--body); letter-spacing: .2px; }
+.studio-empty { list-style: none; font: 300 14px/1.5 var(--body); }
+
+/* Calendar */
+.studio-month { display: flex; align-items: center; gap: 14px; margin: 38px 0 20px; }
+.studio-month h2 { min-width: 10ch; margin: 0; font: 400 22px/1.6 var(--serif); color: #808080; }
+.studio-weekdays, .studio-calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.studio-weekdays span { padding: 0 8px 8px; font: 300 14px/1.5 var(--body); }
+.studio-calendar { border-top: 1px solid #a7a79f; border-left: 1px solid #d9d8d1; }
+.studio-day { display: flex; flex-direction: column; gap: 4px; min-height: 120px; min-width: 0; padding: 8px; border-right: 1px solid #d9d8d1; border-bottom: 1px solid #d9d8d1; }
+.studio-day--other { color: #b5b5ae; }
+.studio-day--today .studio-day-head > span:first-child { text-decoration: underline; text-underline-offset: 4px; }
+.studio-day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px; font: 400 14px/1.5 var(--serif); }
+.studio-day-add { display: flex; gap: 8px; opacity: 0; transition: opacity 200ms ease; }
+.studio-day:hover .studio-day-add, .studio-day:focus-within .studio-day-add { opacity: 1; }
+@media (hover: none) { .studio-day-add { opacity: 1; } }
+.studio-day-add button { padding: 0; border: 0; background: none; color: #808080; font: 300 12px/1.5 var(--body); cursor: pointer; text-decoration: underline; }
+.studio-legend { margin: 14px 0 0; font: 300 14px/1.5 var(--body); }
+
+/* Chips and statuses: the site's neutrals, with a small earth-toned marker for each status. */
+.studio-chip { display: block; width: 100%; padding: 4px 8px; border: 0; border-left: 3px solid #a7a79f; border-radius: 4px; background: #e7e7e7; color: #595952; font: 300 12px/1.4 var(--body); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.studio-legend .studio-chip { display: inline-block; width: auto; margin-right: 8px; cursor: default; }
+.studio-chip-time { font-weight: 600; }
+.studio-chip-type { font-style: italic; }
+.studio-chip--event { border-left-color: #595952; background: #d9d8d1; font: italic 400 12px/1.4 var(--serif); }
+.studio-chip--draft { border-left-color: #b5b5ae; }
+.studio-chip--waiting { border-left-color: #b08d57; }
+.studio-chip--changes { border-left-color: #a5674f; }
+.studio-chip--approved { border-left-color: #7d8461; }
+.studio-chip--posted { border-left-color: #595952; opacity: .7; }
+.studio-status { display: inline-block; padding: 2px 10px; border-radius: 6px; background: #e7e7e7; color: #595952; font: 300 12px/1.6 var(--body); letter-spacing: 1px; text-transform: uppercase; white-space: nowrap; }
+.studio-status:empty { display: none; }
+.studio-status--waiting { box-shadow: inset 3px 0 #b08d57; }
+.studio-status--changes { box-shadow: inset 3px 0 #a5674f; }
+.studio-status--approved { box-shadow: inset 3px 0 #7d8461; }
+.studio-status--posted { box-shadow: inset 3px 0 #595952; }
+.studio-status--draft { box-shadow: inset 3px 0 #b5b5ae; }
+
+/* Upcoming list */
+.studio-filters { margin: 38px 0 24px; }
+.studio-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #a7a79f; }
+.studio-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 18px; align-items: center; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid #d9d8d1; background: none; color: #808080; text-align: left; cursor: pointer; font: 300 14px/1.6 var(--body); }
+.studio-row strong { color: #595952; font-weight: 400; }
+.studio-row-thumb { display: grid; place-items: center; width: 64px; aspect-ratio: 4 / 5; overflow: hidden; background: #e7e7e7; font: italic 400 12px/1 var(--serif); }
+.studio-row-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.studio-row-thumb--event { aspect-ratio: 1; background: #d9d8d1; color: #595952; }
+.studio-row-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Grid preview: a phone-width profile grid. */
+.studio-phone { width: 100%; max-width: 375px; border: 1px solid #d9d8d1; background: #faf9f6; color: #262626; }
+.studio-phone--grid { margin-top: 24px; }
+.studio-profile { display: flex; align-items: center; gap: 12px; padding: 14px; font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.studio-avatar { display: inline-grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #595952; color: #f2f2f2; font: 400 11px/1 var(--serif); letter-spacing: 1px; }
+.studio-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
+.studio-grid .studio-empty { grid-column: 1 / -1; padding: 14px; }
+.studio-tile { position: relative; aspect-ratio: 3 / 4; overflow: hidden; padding: 0; border: 0; background: #e7e7e7; cursor: pointer; }
+.studio-tile img { width: 100%; height: 100%; object-fit: cover; }
+.studio-tile-empty { font: italic 400 12px/1 var(--serif); color: #808080; }
+.studio-tile-icon { position: absolute; top: 6px; right: 7px; color: #fff; font-size: 13px; text-shadow: 0 0 3px rgb(0 0 0 / 50%); }
+.studio-tile-date { position: absolute; left: 6px; bottom: 5px; padding: 1px 5px; border-radius: 4px; background: rgb(242 242 242 / 85%); color: #595952; font: 300 11px/1.4 var(--body); }
+.studio-tile-status { position: absolute; right: 6px; bottom: 7px; width: 9px; height: 9px; padding: 0; border-radius: 50%; background: #b5b5ae; box-shadow: none; }
+.studio-tile-status.studio-status--waiting { background: #b08d57; }
+.studio-tile-status.studio-status--changes { background: #a5674f; }
+.studio-tile-status.studio-status--approved { background: #7d8461; }
+.studio-tile-status.studio-status--posted { background: #595952; }
+
+/* Post and event editors */
+.studio-dialog { width: min(1180px, 94vw); max-height: 92vh; padding: 0; border: 0; background: #f2f2f2; color: #808080; overflow: auto; }
+.studio-dialog--small { width: min(480px, 94vw); }
+.studio-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+.studio-editor { display: grid; gap: 24px; padding: 32px 36px; }
+.studio-editor-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 18px; padding-bottom: 14px; border-bottom: 1px solid #aaa99f; }
+.studio-editor-head h2 { margin: 0; flex: 1 1 auto; font: 400 22px/1.6 var(--serif); }
+.studio-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 375px; gap: 48px; align-items: start; }
+.studio-types { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; border: 0; }
+.studio-types legend { width: 100%; }
+.studio-types label, .studio-media-row { font: 300 14px/1.5 var(--body); color: #595952; }
+.studio-types label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.studio-types input { accent-color: #595952; }
+.studio-media ol { display: grid; gap: 8px; margin: 0 0 8px; padding: 0; list-style: none; }
+.studio-media-row { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto auto auto; gap: 8px; align-items: center; }
+.studio-media-row .studio-link { text-decoration: none; font-size: 16px; }
+.studio-editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding-top: 18px; border-top: 1px solid #aaa99f; }
+.studio-editor-foot .studio-message { flex: 1 1 200px; }
+.studio-foot-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-left: auto; }
+.studio-preview-wrap { position: sticky; top: 0; }
+.studio-notes { margin-top: 28px; }
+.studio-notes ol { display: grid; gap: 10px; max-height: 240px; margin: 0 0 12px; padding: 0; overflow: auto; list-style: none; }
+.studio-note { display: grid; gap: 2px; padding-left: 10px; border-left: 2px solid #d9d8d1; font: 300 14px/1.5 var(--body); color: #595952; }
+.studio-note--status { border-left-color: #a7a79f; font-style: italic; }
+.studio-note-meta { color: #808080; font-size: 12px; }
+.studio-comment { display: grid; gap: 8px; }
+.studio-comment .studio-button { justify-self: end; }
+
+/* Instagram preview (inside the phone frame Instagram's own system font is used, as the app shows it). */
+.ig { font: 400 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #262626; }
+.ig-head { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.ig-head small { color: #737373; font-size: 12px; }
+.ig-frame { position: relative; aspect-ratio: 4 / 5; overflow: hidden; background: #e7e7e7; }
+.ig-frame--tall { aspect-ratio: 9 / 16; }
+.ig-slide, .ig-media { width: 100%; height: 100%; }
+.ig-media { display: block; border: 0; object-fit: cover; }
+.ig-slide--empty { display: grid; place-items: center; padding: 30px; color: #808080; font: 300 14px/1.5 var(--body); text-align: center; }
+.ig-nav { position: absolute; top: 50%; width: 28px; height: 28px; margin-top: -14px; border: 0; border-radius: 50%; background: rgb(255 255 255 / 85%); color: #262626; font-size: 18px; line-height: 1; cursor: pointer; }
+.ig-nav--prev { left: 8px; }
+.ig-nav--next { right: 8px; }
+.ig-count { position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: 10px; background: rgb(0 0 0 / 60%); color: #fff; font-size: 12px; }
+.ig-tag-icon { position: absolute; left: 10px; bottom: 10px; width: 26px; height: 26px; border-radius: 50%; background: rgb(0 0 0 / 60%); font-size: 12px; line-height: 26px; text-align: center; }
+.ig-actions { display: flex; align-items: center; gap: 14px; padding: 10px 12px 6px; font-size: 20px; }
+.ig-dots { display: flex; gap: 4px; margin: 0 auto; }
+.ig-dots i { width: 6px; height: 6px; border-radius: 50%; background: #c7c7c7; }
+.ig-dots i.is-active { background: #0095f6; }
+.ig-save { margin-left: auto; }
+.ig-caption { display: -webkit-box; padding: 0 12px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ig-caption.is-open { display: block; }
+.ig-more { padding: 0 12px; border: 0; background: none; color: #737373; font: inherit; cursor: pointer; }
+.ig-link { color: #00376b; }
+.ig-tags { margin: 6px 12px 12px; color: #737373; font-size: 12px; }
+.ig--story { background: #262626; color: #fff; }
+.ig--story .ig-head { position: absolute; z-index: 1; color: #fff; }
+.ig--story { position: relative; }
+.ig-progress { position: absolute; z-index: 2; top: 6px; left: 8px; right: 8px; display: flex; gap: 3px; }
+.ig-progress span { flex: 1; height: 2px; background: rgb(255 255 255 / 40%); }
+.ig-progress span.is-active { background: #fff; }
+.ig-cover { padding: 12px; border-top: 1px solid #efefef; }
+.ig-cover img { display: block; width: 120px; aspect-ratio: 3 / 4; object-fit: cover; }
+
+@media (max-width: 900px) {
+  .studio { padding-top: 40px; }
+  .studio-editor { padding: 22px 18px; }
+  .studio-editor-body { grid-template-columns: minmax(0, 1fr); }
+  .studio-preview-wrap { position: static; }
+  .studio-calendar, .studio-weekdays { grid-template-columns: repeat(7, minmax(44px, 1fr)); }
+  .studio-day { min-height: 84px; padding: 4px; }
+  .studio-day-head { font-size: 12px; }
+  .studio-day-add { display: none; }
+  .studio-chip { padding: 2px 4px; font-size: 10px; }
+  .studio-chip-type, .studio-chip-text { display: none; }
+  .studio-media-row { grid-template-columns: minmax(0, 1fr) 80px auto; }
+  .studio-media-row [data-move] { display: none; }
+  .studio input, .studio select, .studio textarea { font-size: 16px; }
+}

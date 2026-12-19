@@ -1,0 +1,511 @@
+// Studio planner: a private Instagram calendar with previews and approval.
+type PostType = "grid" | "carousel" | "reel" | "story";
+type Status = "draft" | "waiting" | "approved" | "changes" | "posted";
+type Media = { url: string; kind: "photo" | "video" };
+type Note = { at: number; by: string; kind: "comment" | "status"; text: string };
+type Post = {
+  id: string; type: PostType; publishAt: string; media: Media[]; cover: string; caption: string;
+  collaborators: string; tags: string; credits: string; location: string; artwork: string;
+  status: Status; notes: Note[]; createdBy: string; updatedAt: number;
+};
+type StudioEvent = { id: string; title: string; start: string; end: string; notes: string };
+
+const STATUS_LABEL: Record<Status, string> = { draft: "Draft", waiting: "Waiting for approval", approved: "Approved", changes: "Changes needed", posted: "Posted" };
+const TYPE_LABEL: Record<PostType, string> = { grid: "Grid post", carousel: "Carousel", reel: "Reel", story: "Story" };
+const ACCOUNT = "goldenearthstudio";
+
+const root = document.querySelector<HTMLElement>("[data-studio]")!;
+const $ = <T extends Element = HTMLElement>(selector: string, scope: Element = root) => scope.querySelector<T>(selector)!;
+const $$ = <T extends Element = HTMLElement>(selector: string, scope: Element = root) => [...scope.querySelectorAll<T>(selector)];
+
+const state = {
+  me: { name: "", approver: false },
+  posts: [] as Post[],
+  events: [] as StudioEvent[],
+  view: "calendar",
+  month: startOfMonth(new Date()),
+  filter: "all" as "all" | Status,
+  editing: null as Post | null,
+  editingEvent: null as StudioEvent | null,
+};
+
+// ---------- helpers ----------
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+}
+function startOfMonth(date: Date) { return new Date(date.getFullYear(), date.getMonth(), 1); }
+function ymd(date: Date) { return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`; }
+function today() { return ymd(new Date()); }
+function formatWhen(value: string) {
+  const date = new Date(value);
+  return date.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+function formatTime(value: string) { return value.slice(11, 16); }
+function formatDay(value: string) { return new Date(`${value}T12:00`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" }); }
+function handles(value: string) { return value.split(/[\s,]+/).map((item) => item.trim()).filter(Boolean).map((item) => (item.startsWith("@") ? item : `@${item}`)); }
+
+/** Google Drive share links become an image thumbnail or a video player; other https links are used as they are. */
+function driveId(url: string) { return url.match(/\/d\/([\w-]{20,})/)?.[1] || url.match(/[?&]id=([\w-]{20,})/)?.[1] || ""; }
+function imageSrc(url: string, width = 1080) { const id = driveId(url); return id ? `https://drive.google.com/thumbnail?id=${id}&sz=w${width}` : url; }
+function mediaHtml(item: Media, className = "") {
+  const id = driveId(item.url);
+  if (item.kind === "video") {
+    return id
+      ? `<iframe class="${className}" src="https://drive.google.com/file/d/${id}/preview" allow="autoplay" loading="lazy" title="Video preview"></iframe>`
+      : `<video class="${className}" src="${escapeHtml(item.url)}" controls playsinline preload="metadata"></video>`;
+  }
+  return `<img class="${className}" src="${escapeHtml(imageSrc(item.url))}" alt="" loading="lazy" referrerpolicy="no-referrer" />`;
+}
+function thumbOf(post: Post, width = 400) {
+  const source = post.cover || post.media[0]?.url;
+  return source ? imageSrc(source, width) : "";
+}
+
+async function api<T = Record<string, unknown>>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+  const response = await fetch(`/api/studio${path}`, {
+    method: options.method || "GET",
+    headers: options.body ? { "content-type": "application/json" } : undefined,
+    body: options.body ? JSON.stringify(options.body) : undefined,
+    credentials: "same-origin",
+  });
+  const result = await response.json().catch(() => ({})) as T & { message?: string };
+  if (response.status === 401 && path !== "/login") { showLogin(); throw new Error(result.message || "Please sign in."); }
+  if (!response.ok) throw new Error(result.message || "Something went wrong. Please try again.");
+  return result;
+}
+
+// ---------- sign in ----------
+function showLogin(message = "") {
+  $("[data-app]").hidden = true;
+  $("[data-me]").hidden = true;
+  $("[data-login]").hidden = false;
+  $("[data-login-message]").textContent = message;
+  $<HTMLInputElement>("[data-login-form] input").focus();
+}
+
+$("[data-login-form]").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget as HTMLFormElement;
+  const message = $("[data-login-message]");
+  message.textContent = "Checking…";
+  try {
+    await api("/login", { method: "POST", body: { password: new FormData(form).get("password") } });
+    form.reset();
+    message.textContent = "";
+    await load();
+  } catch (error) { message.textContent = (error as Error).message; }
+});
+
+$("[data-logout]").addEventListener("click", async () => {
+  await api("/logout", { method: "POST", body: {} }).catch(() => {});
+  showLogin("Signed out.");
+});
+
+async function load() {
+  const data = await api<{ me: typeof state.me; posts: Post[]; events: StudioEvent[] }>("/data");
+  state.me = data.me;
+  state.posts = data.posts;
+  state.events = data.events;
+  $("[data-login]").hidden = true;
+  $("[data-app]").hidden = false;
+  $("[data-me]").hidden = false;
+  $("[data-me-name]").textContent = `Signed in as ${data.me.name}${data.me.approver ? " (approver)" : ""}`;
+  render();
+  const linked = location.hash.match(/^#post-([\w-]+)/)?.[1];
+  const post = linked && state.posts.find((item) => item.id === linked);
+  if (post) openPost(post);
+}
+
+// ---------- views ----------
+function render() {
+  $$("[data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === state.view)));
+  $$("[data-panel]").forEach((panel) => { panel.hidden = panel.dataset.panel !== state.view; });
+  renderWaiting();
+  if (state.view === "calendar") renderCalendar();
+  if (state.view === "upcoming") renderList();
+  if (state.view === "grid") renderGrid();
+}
+
+function renderWaiting() {
+  const waiting = state.posts.filter((post) => post.status === "waiting").length;
+  const changes = state.posts.filter((post) => post.status === "changes").length;
+  const banner = $("[data-waiting]");
+  const parts = [];
+  if (waiting) parts.push(state.me.approver ? `${waiting} post${waiting === 1 ? "" : "s"} waiting for your approval` : `${waiting} waiting for approval`);
+  if (changes) parts.push(`${changes} need${changes === 1 ? "s" : ""} changes`);
+  banner.hidden = !parts.length;
+  banner.innerHTML = parts.length ? `<button type="button" class="studio-link" data-show-waiting>${escapeHtml(parts.join(" · "))}</button>` : "";
+}
+
+root.addEventListener("click", (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest("[data-show-waiting]")) {
+    state.view = "upcoming";
+    state.filter = state.posts.some((post) => post.status === "waiting") ? "waiting" : "changes";
+    syncFilters();
+    render();
+  }
+});
+
+$$("[data-view]").forEach((tab) => tab.addEventListener("click", () => { state.view = tab.dataset.view!; render(); }));
+$$("[data-month]").forEach((button) => button.addEventListener("click", () => {
+  const step = Number(button.dataset.month);
+  state.month = step === 0 ? startOfMonth(new Date()) : new Date(state.month.getFullYear(), state.month.getMonth() + step, 1);
+  renderCalendar();
+}));
+
+function postChip(post: Post) {
+  const caption = post.caption.split("\n")[0];
+  return `<button type="button" class="studio-chip studio-chip--${post.status}" data-open-post="${post.id}" title="${escapeHtml(`${TYPE_LABEL[post.type]} · ${STATUS_LABEL[post.status]}`)}">
+    <span class="studio-chip-time">${formatTime(post.publishAt)}</span> <span class="studio-chip-type">${TYPE_LABEL[post.type]}</span> <span class="studio-chip-text">${escapeHtml(caption)}</span></button>`;
+}
+
+function renderCalendar() {
+  const month = state.month;
+  $("[data-month-label]").textContent = month.toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const first = new Date(month);
+  first.setDate(1 - ((month.getDay() + 6) % 7));
+  const cells = [];
+  for (let i = 0; i < 42; i++) {
+    const day = new Date(first.getFullYear(), first.getMonth(), first.getDate() + i);
+    const key = ymd(day);
+    if (i === 35 && day.getMonth() !== month.getMonth()) break;
+    const events = state.events.filter((item) => item.start <= key && item.end >= key);
+    const posts = state.posts.filter((post) => post.publishAt.slice(0, 10) === key).sort((a, b) => a.publishAt.localeCompare(b.publishAt));
+    cells.push(`<div class="studio-day${day.getMonth() !== month.getMonth() ? " studio-day--other" : ""}${key === today() ? " studio-day--today" : ""}">
+      <div class="studio-day-head"><span>${day.getDate()}</span>
+        <span class="studio-day-add"><button type="button" data-add-post="${key}" aria-label="New post on ${formatDay(key)}">+ Post</button><button type="button" data-add-event="${key}" aria-label="New event on ${formatDay(key)}">+ Event</button></span></div>
+      ${events.map((item) => `<button type="button" class="studio-chip studio-chip--event" data-open-event="${item.id}">${escapeHtml(item.title)}</button>`).join("")}
+      ${posts.map(postChip).join("")}
+    </div>`);
+  }
+  $("[data-calendar]").innerHTML = cells.join("");
+}
+
+function syncFilters() { $$("[data-filter]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.filter === state.filter))); }
+$$("[data-filter]").forEach((button) => button.addEventListener("click", () => { state.filter = button.dataset.filter as typeof state.filter; syncFilters(); renderList(); }));
+
+function renderList() {
+  const now = today();
+  const posts = state.filter === "all"
+    ? state.posts.filter((post) => post.publishAt.slice(0, 10) >= now).sort((a, b) => a.publishAt.localeCompare(b.publishAt))
+    : state.posts.filter((post) => post.status === state.filter).sort((a, b) => (state.filter === "posted" ? b.publishAt.localeCompare(a.publishAt) : a.publishAt.localeCompare(b.publishAt)));
+  const events = state.filter === "all" ? state.events.filter((item) => item.end >= now) : [];
+  const rows = [
+    ...posts.map((post) => ({ when: post.publishAt, html: `<li><button type="button" class="studio-row" data-open-post="${post.id}">
+      <span class="studio-row-thumb">${thumbOf(post) ? `<img src="${escapeHtml(thumbOf(post, 200))}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ""}</span>
+      <span class="studio-row-main"><strong>${formatWhen(post.publishAt)}</strong> · ${TYPE_LABEL[post.type]}<br /><span class="studio-row-caption">${escapeHtml(post.caption.split("\n")[0] || "No caption yet")}</span></span>
+      <span class="studio-status studio-status--${post.status}">${STATUS_LABEL[post.status]}</span></button></li>` })),
+    ...events.map((item) => ({ when: `${item.start}T00:00`, html: `<li><button type="button" class="studio-row studio-row--event" data-open-event="${item.id}">
+      <span class="studio-row-thumb studio-row-thumb--event">Event</span>
+      <span class="studio-row-main"><strong>${formatDay(item.start)}${item.end !== item.start ? ` – ${formatDay(item.end)}` : ""}</strong><br /><span class="studio-row-caption">${escapeHtml(item.title)}</span></span></button></li>` })),
+  ].sort((a, b) => (state.filter === "posted" ? 0 : a.when.localeCompare(b.when)));
+  $("[data-list]").innerHTML = rows.length ? rows.map((row) => row.html).join("") : `<li class="studio-empty">Nothing here yet.</li>`;
+}
+
+function renderGrid() {
+  const posts = state.posts.filter((post) => post.type !== "story").sort((a, b) => b.publishAt.localeCompare(a.publishAt)).slice(0, 30);
+  $("[data-grid]").innerHTML = posts.length ? posts.map((post) => {
+    const thumb = thumbOf(post, 400);
+    const icon = post.type === "carousel" ? "❐" : post.type === "reel" ? "▶" : "";
+    return `<button type="button" class="studio-tile" data-open-post="${post.id}" title="${escapeHtml(`${formatWhen(post.publishAt)} · ${STATUS_LABEL[post.status]}`)}">
+      ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : `<span class="studio-tile-empty">${TYPE_LABEL[post.type]}</span>`}
+      ${icon ? `<span class="studio-tile-icon" aria-hidden="true">${icon}</span>` : ""}
+      <span class="studio-tile-date">${new Date(post.publishAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
+      <span class="studio-tile-status studio-status--${post.status}" title="${STATUS_LABEL[post.status]}"></span></button>`;
+  }).join("") : `<p class="studio-empty">Grid posts, carousels and reels will appear here.</p>`;
+}
+
+root.addEventListener("click", (event) => {
+  const target = (event.target as HTMLElement).closest<HTMLElement>("[data-open-post],[data-open-event],[data-add-post],[data-add-event]");
+  if (!target) return;
+  if (target.dataset.openPost) openPost(state.posts.find((post) => post.id === target.dataset.openPost)!);
+  if (target.dataset.openEvent) openEvent(state.events.find((item) => item.id === target.dataset.openEvent)!);
+  if (target.dataset.addPost) openPost(null, `${target.dataset.addPost}T18:00`);
+  if (target.dataset.addEvent) openEvent(null, target.dataset.addEvent);
+});
+$("[data-new-post]").addEventListener("click", () => openPost(null));
+$("[data-new-event]").addEventListener("click", () => openEvent(null));
+
+// ---------- post editor ----------
+const postDialog = $<HTMLDialogElement>("[data-post-dialog]");
+const postForm = $<HTMLFormElement>("[data-post-form]");
+const field = <T extends Element = HTMLInputElement>(name: string) => postForm.elements.namedItem(name) as unknown as T;
+
+function mediaRow(item: Media = { url: "", kind: "photo" }) {
+  const row = document.createElement("li");
+  row.className = "studio-media-row";
+  row.innerHTML = `<input type="url" placeholder="https://drive.google.com/file/d/…" value="${escapeHtml(item.url)}" aria-label="Google Drive link" />
+    <select aria-label="Photo or video"><option value="photo">Photo</option><option value="video">Video</option></select>
+    <button type="button" class="studio-link" data-move="-1" aria-label="Move up">↑</button>
+    <button type="button" class="studio-link" data-move="1" aria-label="Move down">↓</button>
+    <button type="button" class="studio-link" data-remove aria-label="Remove">✕</button>`;
+  row.querySelector("select")!.value = item.kind;
+  return row;
+}
+
+function readMedia(): Media[] {
+  return $$<HTMLLIElement>("[data-media-list] li").map((row) => ({ url: row.querySelector("input")!.value.trim(), kind: row.querySelector("select")!.value as Media["kind"] })).filter((item) => item.url);
+}
+
+function readPost() {
+  const data = new FormData(postForm);
+  return {
+    type: (data.get("type") || "grid") as PostType,
+    publishAt: String(data.get("publishAt") || ""),
+    media: readMedia(),
+    cover: String(data.get("cover") || "").trim(),
+    caption: String(data.get("caption") || ""),
+    collaborators: String(data.get("collaborators") || ""),
+    tags: String(data.get("tags") || ""),
+    credits: String(data.get("credits") || ""),
+    location: String(data.get("location") || ""),
+    artwork: String(data.get("artwork") || ""),
+  };
+}
+
+function defaultTime() {
+  const date = new Date();
+  date.setDate(date.getDate() + 1);
+  return `${ymd(date)}T18:00`;
+}
+
+function openPost(post: Post | null, publishAt = defaultTime()) {
+  state.editing = post;
+  postForm.reset();
+  $("[data-post-title]").textContent = post ? `${TYPE_LABEL[post.type]} · ${formatWhen(post.publishAt)}` : "New post";
+  (postForm.elements.namedItem("type") as unknown as { value: string }).value = post?.type || "grid";
+  field("publishAt").value = post?.publishAt || publishAt;
+  for (const name of ["cover", "caption", "collaborators", "tags", "credits", "location", "artwork"] as const) {
+    (postForm.elements.namedItem(name) as HTMLInputElement).value = post ? post[name] : "";
+  }
+  const list = $("[data-media-list]");
+  list.innerHTML = "";
+  for (const item of post?.media.length ? post.media : [{ url: "", kind: "photo" as const }]) list.appendChild(mediaRow(item));
+  $("[data-post-message]").textContent = "";
+  $<HTMLTextAreaElement>("[data-comment]").value = "";
+  $("[data-delete-post]").hidden = !post;
+  $("[data-comment-box]").hidden = !post;
+  if (post) history.replaceState(null, "", `#post-${post.id}`);
+  updateEditor();
+  if (!postDialog.open) postDialog.showModal();
+}
+
+function updateEditor() {
+  const draft = readPost();
+  const post = state.editing;
+  $("[data-cover-field]").hidden = draft.type !== "reel";
+  $("[data-caption-count]").textContent = `${draft.caption.length.toLocaleString("en-GB")} / 2,200`;
+  const status = $("[data-post-status]");
+  status.className = `studio-status${post ? ` studio-status--${post.status}` : ""}`;
+  status.textContent = post ? STATUS_LABEL[post.status] : "";
+  $("[data-preview]").innerHTML = previewHtml(draft);
+  $("[data-notes]").innerHTML = (post?.notes || []).slice().reverse().map((note) => `<li class="studio-note studio-note--${note.kind}">
+    <span class="studio-note-meta">${escapeHtml(note.by)} · ${new Date(note.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+    <span>${escapeHtml(note.text)}</span></li>`).join("") || `<li class="studio-empty">No comments yet.</li>`;
+  renderActions();
+}
+
+function renderActions() {
+  const post = state.editing;
+  const actions: string[] = [];
+  const status = post?.status;
+  actions.push(`<button type="button" class="studio-button" data-action="save">${post ? "Save changes" : "Save draft"}</button>`);
+  if (!state.me.approver && (!post || status === "draft" || status === "changes")) actions.push(`<button type="button" class="studio-button" data-action="waiting">Send for approval</button>`);
+  if (state.me.approver && post && status !== "posted") {
+    if (status !== "changes") actions.push(`<button type="button" class="studio-button" data-action="changes">Ask for changes</button>`);
+    if (status !== "approved") actions.push(`<button type="button" class="studio-button" data-action="approved">Approve</button>`);
+  }
+  if (post && status === "approved") actions.push(`<button type="button" class="studio-button" data-action="posted">Mark as posted</button>`);
+  // Redraw only on a real change, so a click that blurs a field still lands on its button.
+  const html = actions.join("");
+  const container = $("[data-post-actions]");
+  if (container.dataset.html !== html) { container.innerHTML = html; container.dataset.html = html; }
+}
+
+function captionHtml(text: string) {
+  return escapeHtml(text).replace(/(^|[\s(])([@#][\w.]+)/g, '$1<span class="ig-link">$2</span>').replace(/\n/g, "<br />");
+}
+
+function previewHtml(post: ReturnType<typeof readPost>) {
+  const collaborators = handles(post.collaborators).map((item) => item.slice(1));
+  const names = collaborators.length ? `${ACCOUNT} and ${collaborators.length === 1 ? collaborators[0] : `${collaborators.length} others`}` : ACCOUNT;
+  const tall = post.type === "reel" || post.type === "story";
+  const media = post.media.length ? post.media : [];
+  const slides = media.length
+    ? media.map((item, index) => `<div class="ig-slide" data-slide="${index}"${index ? " hidden" : ""}>${mediaHtml(item, "ig-media")}</div>`).join("")
+    : `<div class="ig-slide ig-slide--empty">Add a Google Drive link to see the preview</div>`;
+  const many = media.length > 1;
+  const header = `<div class="ig-head"><span class="studio-avatar">GE</span><span><strong>${escapeHtml(names)}</strong>${post.location ? `<br /><small>${escapeHtml(post.location)}</small>` : ""}</span></div>`;
+  const tags = handles(post.tags);
+  const caption = post.caption || post.credits
+    ? `<div class="ig-caption" data-caption><strong>${ACCOUNT}</strong> ${captionHtml(post.caption)}${post.credits ? `<br /><br />${captionHtml(post.credits)}` : ""}</div>${post.caption.length > 125 || post.caption.split("\n").length > 2 ? `<button type="button" class="ig-more" data-more>more</button>` : ""}`
+    : "";
+  if (post.type === "story") {
+    return `<div class="ig ig--story">
+      <div class="ig-progress">${(media.length ? media : [null]).map((_, index) => `<span${index === 0 ? ' class="is-active"' : ""}></span>`).join("")}</div>
+      ${header}<div class="ig-frame ig-frame--tall">${slides}${many ? `<button type="button" class="ig-nav ig-nav--prev" data-slide-step="-1" aria-label="Previous">‹</button><button type="button" class="ig-nav ig-nav--next" data-slide-step="1" aria-label="Next">›</button>` : ""}</div>
+      ${tags.length ? `<p class="ig-tags">${tags.map(escapeHtml).join(" ")}</p>` : ""}</div>`;
+  }
+  return `<div class="ig${tall ? " ig--reel" : ""}">${header}
+    <div class="ig-frame${tall ? " ig-frame--tall" : ""}">${slides}
+      ${many ? `<button type="button" class="ig-nav ig-nav--prev" data-slide-step="-1" aria-label="Previous">‹</button><button type="button" class="ig-nav ig-nav--next" data-slide-step="1" aria-label="Next">›</button><span class="ig-count" data-count>1/${media.length}</span>` : ""}
+      ${tags.length ? `<span class="ig-tag-icon" title="${escapeHtml(tags.join(" "))}">👤</span>` : ""}
+    </div>
+    <div class="ig-actions" aria-hidden="true"><span>♡</span><span>💬</span><span>➤</span>${many ? `<span class="ig-dots">${media.map((_, index) => `<i${index === 0 ? ' class="is-active"' : ""}></i>`).join("")}</span>` : ""}<span class="ig-save">⌑</span></div>
+    ${caption}
+    ${tags.length ? `<p class="ig-tags">Tagged: ${tags.map(escapeHtml).join(" ")}</p>` : ""}
+    ${post.type === "reel" && post.cover ? `<div class="ig-cover"><span class="studio-field-label">Reel cover on the grid</span><img src="${escapeHtml(imageSrc(post.cover, 400))}" alt="" referrerpolicy="no-referrer" /></div>` : ""}
+  </div>`;
+}
+
+const preview = $("[data-preview]");
+preview.addEventListener("click", (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest("[data-more]")) {
+    preview.querySelector("[data-caption]")!.classList.add("is-open");
+    target.remove();
+  }
+  const step = target.closest<HTMLElement>("[data-slide-step]");
+  if (step) {
+    const slides = [...preview.querySelectorAll<HTMLElement>("[data-slide]")];
+    const current = slides.findIndex((slide) => !slide.hidden);
+    const next = (current + Number(step.dataset.slideStep) + slides.length) % slides.length;
+    slides.forEach((slide, index) => { slide.hidden = index !== next; });
+    preview.querySelectorAll(".ig-dots i, .ig-progress span").forEach((dot, index) => dot.classList.toggle("is-active", index === next));
+    const count = preview.querySelector("[data-count]");
+    if (count) count.textContent = `${next + 1}/${slides.length}`;
+  }
+});
+
+postForm.addEventListener("input", (event) => {
+  // Rebuilding the preview reloads videos, so only do it when something shown in it changes.
+  if ((event.target as HTMLElement).closest("[data-comment-box]")) return;
+  updateEditor();
+});
+postForm.addEventListener("change", updateEditor);
+$("[data-add-media]").addEventListener("click", () => { const row = $("[data-media-list]").appendChild(mediaRow()); row.querySelector("input")!.focus(); });
+$("[data-media-list]").addEventListener("click", (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>("button");
+  const row = button?.closest("li");
+  if (!button || !row) return;
+  if (button.hasAttribute("data-remove")) row.remove();
+  const list = $("[data-media-list]");
+  if (button.dataset.move === "-1" && row.previousElementSibling) list.insertBefore(row, row.previousElementSibling);
+  if (button.dataset.move === "1" && row.nextElementSibling) list.insertBefore(row.nextElementSibling, row);
+  if (!$$("[data-media-list] li").length) list.appendChild(mediaRow());
+  updateEditor();
+});
+
+function storePost(post: Post) {
+  state.posts = [...state.posts.filter((item) => item.id !== post.id), post];
+  state.editing = post;
+  $("[data-delete-post]").hidden = false;
+  $("[data-comment-box]").hidden = false;
+  $("[data-post-title]").textContent = `${TYPE_LABEL[post.type]} · ${formatWhen(post.publishAt)}`;
+  history.replaceState(null, "", `#post-${post.id}`);
+  updateEditor();
+  render();
+}
+
+async function savePost() {
+  const body = readPost();
+  if (!body.publishAt) throw new Error("Please choose a date and time.");
+  const result = await api<{ post: Post }>(state.editing ? `/posts/${state.editing.id}` : "/posts", { method: state.editing ? "PUT" : "POST", body });
+  storePost(result.post);
+  return result.post;
+}
+
+$("[data-post-actions]").addEventListener("click", async (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-action]");
+  if (!button) return;
+  const action = button.dataset.action as "save" | Status;
+  const message = $("[data-post-message]");
+  const comment = $<HTMLTextAreaElement>("[data-comment]");
+  if (action === "changes" && !comment.value.trim()) {
+    message.textContent = "Write what needs changing in the comment box, then press Ask for changes.";
+    $("[data-comment-box]").hidden = false;
+    comment.focus();
+    return;
+  }
+  button.disabled = true;
+  message.textContent = "Saving…";
+  try {
+    let post = state.editing;
+    // The approver's buttons act on the post as it is; everyone else's save their edits first.
+    if (action === "save" || action === "waiting" || !state.me.approver || !post) post = await savePost();
+    else if (JSON.stringify(readPost()) !== JSON.stringify({ type: post.type, publishAt: post.publishAt, media: post.media, cover: post.cover, caption: post.caption, collaborators: post.collaborators, tags: post.tags, credits: post.credits, location: post.location, artwork: post.artwork })) post = await savePost();
+    if (action !== "save") {
+      const result = await api<{ post: Post }>(`/posts/${post!.id}/status`, { method: "POST", body: { status: action, text: action === "changes" ? comment.value : "" } });
+      if (action === "changes") comment.value = "";
+      storePost(result.post);
+    }
+    message.textContent = action === "save" ? "Saved." : action === "waiting" ? "Sent for approval. Gabriel has been emailed." : `${STATUS_LABEL[action]}.`;
+  } catch (error) { message.textContent = (error as Error).message; }
+  finally { button.disabled = false; }
+});
+
+$("[data-add-comment]").addEventListener("click", async () => {
+  const comment = $<HTMLTextAreaElement>("[data-comment]");
+  if (!state.editing || !comment.value.trim()) return;
+  try {
+    const result = await api<{ post: Post }>(`/posts/${state.editing.id}/comment`, { method: "POST", body: { text: comment.value } });
+    comment.value = "";
+    storePost(result.post);
+  } catch (error) { $("[data-post-message]").textContent = (error as Error).message; }
+});
+
+$("[data-delete-post]").addEventListener("click", async () => {
+  if (!state.editing || !confirm("Delete this post from the planner? This can't be undone.")) return;
+  try {
+    await api(`/posts/${state.editing.id}`, { method: "DELETE" });
+    state.posts = state.posts.filter((post) => post.id !== state.editing!.id);
+    postDialog.close();
+    render();
+  } catch (error) { $("[data-post-message]").textContent = (error as Error).message; }
+});
+
+// ---------- events ----------
+const eventDialog = $<HTMLDialogElement>("[data-event-dialog]");
+const eventForm = $<HTMLFormElement>("[data-event-form]");
+
+function openEvent(item: StudioEvent | null, start = today()) {
+  state.editingEvent = item;
+  eventForm.reset();
+  $("[data-event-title]").textContent = item ? "Edit event" : "New event";
+  (eventForm.elements.namedItem("title") as HTMLInputElement).value = item?.title || "";
+  (eventForm.elements.namedItem("start") as HTMLInputElement).value = item?.start || start;
+  (eventForm.elements.namedItem("end") as HTMLInputElement).value = item?.end || "";
+  (eventForm.elements.namedItem("notes") as HTMLTextAreaElement).value = item?.notes || "";
+  $("[data-delete-event]").hidden = !item;
+  $("[data-event-message]").textContent = "";
+  eventDialog.showModal();
+}
+
+eventForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(eventForm).entries());
+  try {
+    const result = await api<{ event: StudioEvent }>(state.editingEvent ? `/events/${state.editingEvent.id}` : "/events", { method: state.editingEvent ? "PUT" : "POST", body: data });
+    state.events = [...state.events.filter((item) => item.id !== result.event.id), result.event];
+    eventDialog.close();
+    render();
+  } catch (error) { $("[data-event-message]").textContent = (error as Error).message; }
+});
+
+$("[data-delete-event]").addEventListener("click", async () => {
+  if (!state.editingEvent || !confirm("Delete this event?")) return;
+  await api(`/events/${state.editingEvent.id}`, { method: "DELETE" });
+  state.events = state.events.filter((item) => item.id !== state.editingEvent!.id);
+  eventDialog.close();
+  render();
+});
+
+$$("[data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog")!.close()));
+postDialog.addEventListener("close", () => {
+  state.editing = null;
+  $("[data-preview]").innerHTML = "";
+  history.replaceState(null, "", location.pathname);
+});
+
+load().catch(() => showLogin());
