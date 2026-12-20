@@ -24,50 +24,67 @@ const artworks = (await getCollection("artworks"))
     </section>
 
     <div class="studio-main" data-app hidden>
-      <div class="studio-toolbar">
-        <nav class="studio-tabs" role="tablist" aria-label="Planner views">
-          <button type="button" role="tab" data-view="calendar" aria-selected="true">Calendar</button>
-          <button type="button" role="tab" data-view="upcoming" aria-selected="false">Upcoming</button>
-          <button type="button" role="tab" data-view="grid" aria-selected="false">Grid preview</button>
-        </nav>
-        <div class="studio-actions">
-          <button type="button" class="studio-button" data-new-event>Add event</button>
-          <button type="button" class="studio-button" data-new-post>New post</button>
-        </div>
-      </div>
       <p class="studio-waiting" data-waiting hidden></p>
+      <div class="studio-workspace">
+        <aside class="studio-library" aria-label="Media library">
+          <div class="studio-panel-head"><h2>Media</h2></div>
+          <form class="studio-add-media" data-library-form>
+            <label><span>Paste Google Drive links, one per line</span><textarea name="links" rows="2" placeholder="https://drive.google.com/file/d/…"></textarea></label>
+            <div class="studio-add-media-row">
+              <select name="kind" aria-label="Photo or video"><option value="photo">Photos</option><option value="video">Videos</option></select>
+              <button type="submit" class="studio-button">Add</button>
+            </div>
+            <p class="studio-message" data-library-message aria-live="polite"></p>
+          </form>
+          <p class="studio-hint">Drag onto a day or the grid to plan a post.</p>
+          <div class="studio-library-grid" data-library></div>
+        </aside>
 
-      <section data-panel="calendar">
-        <div class="studio-month">
-          <button type="button" class="studio-button" data-month="-1" aria-label="Previous month">‹</button>
-          <h2 data-month-label></h2>
-          <button type="button" class="studio-button" data-month="1" aria-label="Next month">›</button>
-          <button type="button" class="studio-link" data-month="0">Today</button>
-        </div>
-        <div class="studio-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
-        <div class="studio-calendar" data-calendar></div>
-        <p class="studio-legend"><span class="studio-chip studio-chip--event">Event</span> Click a day to add a post or event there.</p>
-      </section>
+        <section class="studio-centre">
+          <div class="studio-toolbar">
+            <nav class="studio-tabs" role="tablist" aria-label="Planner views">
+              <button type="button" role="tab" data-view="calendar" aria-selected="true">Calendar</button>
+              <button type="button" role="tab" data-view="upcoming" aria-selected="false">List</button>
+            </nav>
+            <div class="studio-actions">
+              <button type="button" class="studio-button" data-new-event>+ Event</button>
+              <button type="button" class="studio-button" data-new-post>+ Post</button>
+            </div>
+          </div>
 
-      <section data-panel="upcoming" hidden>
-        <div class="studio-filters" data-filters role="group" aria-label="Filter by status">
-          <button type="button" aria-pressed="true" data-filter="all">All</button>
-          <button type="button" aria-pressed="false" data-filter="draft">Draft</button>
-          <button type="button" aria-pressed="false" data-filter="waiting">Waiting for approval</button>
-          <button type="button" aria-pressed="false" data-filter="changes">Changes needed</button>
-          <button type="button" aria-pressed="false" data-filter="approved">Approved</button>
-          <button type="button" aria-pressed="false" data-filter="posted">Posted</button>
-        </div>
-        <ol class="studio-list" data-list></ol>
-      </section>
+          <section data-panel="calendar">
+            <div class="studio-month">
+              <button type="button" class="studio-button" data-month="-1" aria-label="Previous month">‹</button>
+              <h2 data-month-label></h2>
+              <button type="button" class="studio-button" data-month="1" aria-label="Next month">›</button>
+              <button type="button" class="studio-link" data-month="0">Today</button>
+            </div>
+            <div class="studio-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+            <div class="studio-calendar" data-calendar></div>
+          </section>
 
-      <section data-panel="grid" hidden>
-        <p class="studio-hint">Upcoming grid posts, carousels and reels in the order they'll appear on the profile, newest first. Stories don't appear on the grid.</p>
-        <div class="studio-phone studio-phone--grid">
-          <div class="studio-profile"><span class="studio-avatar">GE</span><strong>goldenearthstudio</strong></div>
-          <div class="studio-grid" data-grid></div>
-        </div>
-      </section>
+          <section data-panel="upcoming" hidden>
+            <div class="studio-filters" data-filters role="group" aria-label="Filter by status">
+              <button type="button" aria-pressed="true" data-filter="all">All</button>
+              <button type="button" aria-pressed="false" data-filter="draft">Draft</button>
+              <button type="button" aria-pressed="false" data-filter="waiting">Waiting for approval</button>
+              <button type="button" aria-pressed="false" data-filter="changes">Changes needed</button>
+              <button type="button" aria-pressed="false" data-filter="approved">Approved</button>
+              <button type="button" aria-pressed="false" data-filter="posted">Posted</button>
+            </div>
+            <ol class="studio-list" data-list></ol>
+          </section>
+        </section>
+
+        <aside class="studio-gridcol" aria-label="Grid preview">
+          <div class="studio-panel-head"><h2>Grid</h2><span data-ig-status></span></div>
+          <div class="studio-phone">
+            <div class="studio-profile"><span class="studio-avatar">GE</span><strong data-ig-username>goldenearthstudio</strong></div>
+            <div class="studio-grid" data-grid></div>
+          </div>
+          <p class="studio-hint studio-grid-hint">Drag planned posts to change their order: they swap dates. Faded tiles are already on Instagram.</p>
+        </aside>
+      </div>
     </div>
 
     <dialog class="studio-dialog" data-post-dialog>
@@ -78,39 +95,49 @@ const artworks = (await getCollection("artworks"))
           <button type="button" class="studio-link" data-close>Close</button>
         </div>
         <div class="studio-editor-body">
-          <div class="studio-fields">
-            <fieldset class="studio-types">
-              <legend>Type</legend>
-              <label><input type="radio" name="type" value="grid" checked /> Grid post</label>
-              <label><input type="radio" name="type" value="carousel" /> Carousel</label>
-              <label><input type="radio" name="type" value="reel" /> Reel</label>
-              <label><input type="radio" name="type" value="story" /> Story</label>
-            </fieldset>
-            <label><span>Date and time it goes up</span><input type="datetime-local" name="publishAt" required /></label>
-            <div class="studio-media">
-              <span class="studio-field-label">Images or video</span>
-              <p class="studio-hint">Paste a Google Drive link for each file, in order. In Drive, set sharing to "Anyone with the link".</p>
-              <ol data-media-list></ol>
-              <button type="button" class="studio-link" data-add-media>+ Add another image or video</button>
-            </div>
-            <label data-cover-field hidden><span>Reel cover image (Google Drive link)</span><input type="url" name="cover" placeholder="https://drive.google.com/…" /></label>
-            <label><span>Caption <small data-caption-count>0 / 2,200</small></span><textarea name="caption" rows="8" maxlength="2200"></textarea></label>
-            <label><span>Collaborators (Collab invite)</span><input type="text" name="collaborators" placeholder="@sixsenseslondon, @eleanorherbosch" /></label>
-            <label><span>People to tag</span><input type="text" name="tags" placeholder="@zahedtajeddin" /></label>
-            <label><span>Photo / video credit</span><input type="text" name="credits" placeholder="🎥 by @eleanabazu" /></label>
-            <label><span>Location</span><input type="text" name="location" placeholder="Six Senses London" /></label>
-            <label><span>Linked artwork</span>
-              <select name="artwork">
-                <option value="">None</option>
-                {artworks.map((artwork) => <option value={artwork.value}>{artwork.label}</option>)}
-              </select>
-            </label>
-          </div>
           <div class="studio-preview-wrap">
-            <span class="studio-field-label">Preview</span>
             <div class="studio-phone" data-preview></div>
+          </div>
+          <div class="studio-fields">
+            <div class="studio-types" role="radiogroup" aria-label="Type">
+              <label><input type="radio" name="type" value="grid" checked /><span>Post</span></label>
+              <label><input type="radio" name="type" value="carousel" /><span>Carousel</span></label>
+              <label><input type="radio" name="type" value="reel" /><span>Reel</span></label>
+              <label><input type="radio" name="type" value="story" /><span>Story</span></label>
+            </div>
+            <div class="studio-media">
+              <span class="studio-field-label">Images or video <small>drag to reorder</small></span>
+              <ol class="studio-media-strip" data-media-list></ol>
+              <div class="studio-media-add">
+                <input type="url" data-media-url placeholder="Paste a Google Drive link" aria-label="Google Drive link" />
+                <select data-media-kind aria-label="Photo or video"><option value="photo">Photo</option><option value="video">Video</option></select>
+                <button type="button" class="studio-button" data-add-media>Add</button>
+              </div>
+              <details class="studio-picker" data-picker>
+                <summary>Choose from media</summary>
+                <div class="studio-picker-grid" data-picker-grid></div>
+              </details>
+            </div>
+            <label><span>Date and time</span><input type="datetime-local" name="publishAt" required /></label>
+            <label><span>Caption <small data-caption-count>0 / 2,200</small></span><textarea name="caption" rows="7" maxlength="2200"></textarea></label>
+            <label data-cover-field hidden><span>Reel cover (Google Drive link)</span><input type="url" name="cover" placeholder="https://drive.google.com/…" /></label>
+            <details class="studio-more">
+              <summary>Collaborators, tags, credit and location</summary>
+              <div class="studio-fields">
+                <label><span>Collaborators (Collab invite)</span><input type="text" name="collaborators" placeholder="@sixsenseslondon, @eleanorherbosch" /></label>
+                <label><span>People to tag</span><input type="text" name="tags" placeholder="@zahedtajeddin" /></label>
+                <label><span>Photo / video credit</span><input type="text" name="credits" placeholder="🎥 by @eleanabazu" /></label>
+                <label><span>Location</span><input type="text" name="location" placeholder="Six Senses London" /></label>
+                <label><span>Linked artwork</span>
+                  <select name="artwork">
+                    <option value="">None</option>
+                    {artworks.map((artwork) => <option value={artwork.value}>{artwork.label}</option>)}
+                  </select>
+                </label>
+              </div>
+            </details>
             <div class="studio-notes">
-              <span class="studio-field-label">Comments and history</span>
+              <span class="studio-field-label">Comments</span>
               <ol data-notes></ol>
               <div class="studio-comment" data-comment-box hidden>
                 <textarea rows="2" data-comment placeholder="Add a comment"></textarea>
@@ -123,6 +150,30 @@ const artworks = (await getCollection("artworks"))
           <button type="button" class="studio-link studio-link--danger" data-delete-post hidden>Delete post</button>
           <p class="studio-message" data-post-message aria-live="polite"></p>
           <div class="studio-foot-actions" data-post-actions></div>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="studio-dialog studio-dialog--small" data-ig-dialog>
+      <form method="dialog" class="studio-editor" data-ig-form>
+        <div class="studio-editor-head"><h2>Show your Instagram grid</h2><button type="button" class="studio-link" data-close>Close</button></div>
+        <div class="studio-fields" data-ig-connect>
+          <ol class="studio-steps">
+            <li>Go to developers.facebook.com, log in and choose <em>Create app</em>. Pick <em>Other</em>, then <em>Business</em>.</li>
+            <li>In the app, add <em>Instagram</em> and open <em>API setup with Instagram login</em>.</li>
+            <li>Under <em>Generate access tokens</em>, choose <em>Add account</em> and log in as goldenearthstudio.</li>
+            <li>Press <em>Generate token</em>, copy it and paste it below.</li>
+          </ol>
+          <label><span>Access token</span><input type="password" name="token" autocomplete="off" required /></label>
+          <p class="studio-hint">The planner only reads your latest posts. The token stays on the server and renews itself.</p>
+        </div>
+        <div class="studio-fields" data-ig-connected hidden>
+          <p class="studio-hint" data-ig-connected-text></p>
+        </div>
+        <div class="studio-editor-foot">
+          <button type="button" class="studio-link studio-link--danger" data-ig-disconnect hidden>Disconnect</button>
+          <p class="studio-message" data-ig-message aria-live="polite"></p>
+          <div class="studio-foot-actions"><button type="submit" class="studio-button" data-ig-submit>Connect</button></div>
         </div>
       </form>
     </dialog>

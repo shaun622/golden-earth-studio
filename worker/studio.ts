@@ -21,6 +21,8 @@ export type Post = {
   status: Status; notes: Note[]; createdBy: string; updatedAt: number;
 };
 export type StudioEvent = { id: string; title: string; start: string; end: string; notes: string; updatedAt: number };
+export type LibraryItem = { id: string; url: string; kind: "photo" | "video"; addedBy: string; addedAt: number };
+export type LivePost = { id: string; type: "grid" | "carousel" | "reel"; thumb: string; permalink: string; timestamp: string; caption: string };
 
 const SESSION_DAYS = 60;
 const MAX_FAILURES = 10; // wrong passwords in 15 minutes before sign-in pauses
@@ -67,7 +69,9 @@ export class StudioStore extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS failures (at INTEGER);
       CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, email TEXT, expires INTEGER);
       CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, data TEXT);
-      CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, data TEXT);`);
+      CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);`);
   }
 
   /** True while sign-in is paused after too many wrong passwords. */
@@ -98,7 +102,37 @@ export class StudioStore extends DurableObject<Env> {
   all() {
     const posts = this.sql.exec<{ data: string }>("SELECT data FROM posts").toArray().map((row) => JSON.parse(row.data) as Post);
     const events = this.sql.exec<{ data: string }>("SELECT data FROM events").toArray().map((row) => JSON.parse(row.data) as StudioEvent);
-    return { posts, events };
+    const media = this.sql.exec<{ data: string }>("SELECT data FROM media").toArray().map((row) => JSON.parse(row.data) as LibraryItem);
+    return { posts, events, media };
+  }
+
+  putMedia(item: LibraryItem) {
+    this.sql.exec("INSERT OR REPLACE INTO media (id, data) VALUES (?, ?)", item.id, JSON.stringify(item));
+    return item;
+  }
+
+  deleteMedia(id: string) { this.sql.exec("DELETE FROM media WHERE id = ?", id); }
+
+  getSetting(key: string): string | null {
+    return this.sql.exec<{ value: string }>("SELECT value FROM settings WHERE key = ?", key).toArray()[0]?.value ?? null;
+  }
+
+  setSetting(key: string, value: string | null) {
+    if (value === null) this.sql.exec("DELETE FROM settings WHERE key = ?", key);
+    else this.sql.exec("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)", key, value);
+  }
+
+  /** Moves posts to new times without touching their approval. Posted posts stay where they are. */
+  schedule(moves: { id: string; publishAt: string }[]) {
+    const moved: Post[] = [];
+    for (const move of moves) {
+      const post = this.getPost(move.id);
+      if (!post || post.status === "posted") continue;
+      post.publishAt = move.publishAt;
+      post.updatedAt = Date.now();
+      moved.push(this.putPost(post));
+    }
+    return moved;
   }
 
   getPost(id: string): Post | null {
@@ -153,6 +187,46 @@ function cleanMedia(value: unknown): Media[] {
     if (!/^https:\/\//.test(url)) return [];
     return [{ url, kind: (item as Media).kind === "video" ? "video" : "photo" }];
   });
+}
+
+// ---------- Instagram (read-only: the profile's latest posts, for the grid preview) ----------
+async function igFetch(pathAndQuery: string): Promise<Record<string, any> | null> {
+  const response = await fetch(`https://graph.instagram.com/${pathAndQuery}`, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+  if (!response?.ok) return null;
+  return response.json().catch(() => null) as Promise<Record<string, any> | null>;
+}
+
+/** The latest posts from the connected Instagram account, cached for 20 minutes. The token never leaves the server. */
+async function liveGrid(db: DurableObjectStub<StudioStore>, force = false): Promise<{ connected: boolean; username?: string; posts: LivePost[]; error?: string }> {
+  const saved = await db.getSetting("ig_token");
+  if (!saved) return { connected: false, posts: [] };
+  const account = JSON.parse(saved) as { token: string; refreshedAt: number; username: string };
+  const cached = await db.getSetting("ig_cache");
+  if (cached && !force) {
+    const cache = JSON.parse(cached) as { at: number; posts: LivePost[] };
+    if (Date.now() - cache.at < 20 * 60_000) return { connected: true, username: account.username, posts: cache.posts };
+  }
+  // Long-lived tokens last 60 days; renewing weekly keeps the connection alive with no one having to do anything.
+  if (Date.now() - account.refreshedAt > 7 * 86_400_000) {
+    const renewed = await igFetch(`refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(account.token)}`);
+    if (renewed?.access_token) {
+      account.token = renewed.access_token;
+      account.refreshedAt = Date.now();
+      await db.setSetting("ig_token", JSON.stringify(account));
+    }
+  }
+  const result = await igFetch(`me/media?fields=id,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,caption&limit=30&access_token=${encodeURIComponent(account.token)}`);
+  if (!result?.data) return { connected: true, username: account.username, posts: [], error: "Instagram didn't answer. The connection may need renewing." };
+  const posts: LivePost[] = (result.data as Record<string, string>[]).map((item) => ({
+    id: item.id,
+    type: item.media_type === "CAROUSEL_ALBUM" ? "carousel" : item.media_product_type === "REELS" || item.media_type === "VIDEO" ? "reel" : "grid",
+    thumb: item.thumbnail_url || item.media_url || "",
+    permalink: item.permalink || "",
+    timestamp: item.timestamp || "",
+    caption: (item.caption || "").slice(0, 300),
+  }));
+  await db.setSetting("ig_cache", JSON.stringify({ at: Date.now(), posts }));
+  return { connected: true, username: account.username, posts };
 }
 
 const statusLabel: Record<Status, string> = { draft: "Draft", waiting: "Waiting for approval", approved: "Approved", changes: "Changes needed", posted: "Posted" };
@@ -256,7 +330,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
     if ((request.method === "POST" && !id) || (request.method === "PUT" && existing && !action)) {
       const type = POST_TYPES.includes(body.type as PostType) ? body.type as PostType : "grid";
       const publishAt = text(body.publishAt, 30);
-      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(publishAt)) return fail(400, "Please choose a date and time.");
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(publishAt)) return fail(400, "Please choose a date and time.");
       const post: Post = {
         id: existing?.id || crypto.randomUUID(), type, publishAt, media: cleanMedia(body.media), cover: text(body.cover, 600),
         caption: text(body.caption, 2200), collaborators: text(body.collaborators, 300), tags: text(body.tags, 500),
@@ -264,7 +338,8 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
         status: existing?.status || "draft", notes: existing?.notes || [], createdBy: existing?.createdBy || email, updatedAt: Date.now(),
       };
       // An approved post that is edited goes back for approval, so nothing changes unseen.
-      const changed = existing && JSON.stringify({ ...existing, notes: 0, updatedAt: 0, status: 0 }) !== JSON.stringify({ ...post, notes: 0, updatedAt: 0, status: 0 });
+      // Moving the date doesn't count: approval is about what the post shows and says.
+      const changed = existing && JSON.stringify({ ...existing, notes: 0, updatedAt: 0, status: 0, publishAt: 0 }) !== JSON.stringify({ ...post, notes: 0, updatedAt: 0, status: 0, publishAt: 0 });
       if (changed && existing!.status === "approved" && !isApprover) {
         post.status = "waiting";
         post.notes.push({ at: Date.now(), by: email, kind: "status", text: "Edited after approval, so it's waiting for approval again" });
@@ -272,6 +347,46 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
         if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/studio/#post-${post.id}`);
       }
       return json({ ok: true, post: await db.putPost(post) });
+    }
+  }
+
+  if (path === "/schedule" && request.method === "POST") {
+    const moves = (Array.isArray(body.moves) ? body.moves : []).slice(0, 60).map((move) => ({ id: text((move as { id: unknown }).id, 40), publishAt: text((move as { publishAt: unknown }).publishAt, 16) }))
+      .filter((move) => move.id && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(move.publishAt));
+    return json({ ok: true, posts: await db.schedule(moves) });
+  }
+
+  const mediaMatch = path.match(/^\/media(?:\/([a-z0-9-]{8,40}))?$/);
+  if (mediaMatch) {
+    const id = mediaMatch[1];
+    if (request.method === "DELETE" && id) {
+      await db.deleteMedia(id);
+      return json({ ok: true });
+    }
+    if (request.method === "POST" && !id) {
+      const items = cleanMedia(body.items);
+      if (!items.length) return fail(400, "Please paste a Google Drive link.");
+      const added: LibraryItem[] = [];
+      for (const item of items) added.push(await db.putMedia({ id: crypto.randomUUID(), ...item, addedBy: email, addedAt: Date.now() }));
+      return json({ ok: true, media: added });
+    }
+  }
+
+  if (path === "/instagram") {
+    if (request.method === "GET") return json({ ok: true, ...(await liveGrid(db, url.searchParams.has("refresh"))) });
+    if (request.method === "DELETE") {
+      await db.setSetting("ig_token", null);
+      await db.setSetting("ig_cache", null);
+      return json({ ok: true, connected: false, posts: [] });
+    }
+    if (request.method === "POST") {
+      const igToken = text(body.token, 600);
+      if (!/^[\w-]{40,}$/.test(igToken)) return fail(400, "That doesn't look like an Instagram access token.");
+      const account = await igFetch(`me?fields=username&access_token=${encodeURIComponent(igToken)}`);
+      if (!account?.username) return fail(400, "Instagram didn't accept that token. Please generate a new one and try again.");
+      await db.setSetting("ig_token", JSON.stringify({ token: igToken, refreshedAt: Date.now(), username: account.username }));
+      await db.setSetting("ig_cache", null);
+      return json({ ok: true, ...(await liveGrid(db, true)) });
     }
   }
 
