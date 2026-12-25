@@ -17,7 +17,7 @@ export const organization = {
   description: TAGLINE,
   email: "info@goldenearthstudio.co.uk",
   areaServed: "GB",
-  sameAs: ["https://www.instagram.com/goldenearthstudio/"],
+  sameAs: ["https://www.instagram.com/goldenearthstudio/", "https://uk.pinterest.com/goldenearthstudio/", "https://www.linkedin.com/company/golden-earth-studio/"],
 };
 
 export const website = {

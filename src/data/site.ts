@@ -6,6 +6,7 @@ export const site = {
   socialImage: "/assets/images/hero-fallback.webp",
   instagram: "https://www.instagram.com/goldenearthstudio/",
   linkedin: "https://www.linkedin.com/company/golden-earth-studio/",
+  pinterest: "https://uk.pinterest.com/goldenearthstudio/",
 };
 
 export const navigation = [
