@@ -7,6 +7,7 @@ artistName: "Lucia Ocejo"
 dimensions: "9cm(w) x 8.5cm(h)"
 materials: "London Clay"
 price: "£40"
+sold: true
 mainImage: {"slot":"lucia-ocejo-mug"}
 gallery: []
 detailVariant: "figma-2026"
