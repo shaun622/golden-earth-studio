@@ -36,7 +36,7 @@ assert.equal(interior.gallery.artworks.length, 87);
 for (const card of interior.gallery.artworks.filter(card => !hiddenArtworkRoutes.has(card.href))) assert.ok(fs.existsSync(`dist${card.href}index.html`), `Broken Artworks tab link ${card.href}`);
 assert.equal([...gallery.matchAll(/<article class="reference-catalogue-card"/g)].length, 102 - hiddenArtworkRoutes.size);
 assert.ok(gallery.indexOf('id="artwork-tab"') < gallery.indexOf('id="artists-tab"'));
-assert.equal(ledger.generated.length, 130);
+assert.equal(ledger.generated.length, 131); // includes /bespoke-commissions/
 assert.equal(Object.keys(catalogue).length, 88);
 assert.equal(Object.keys(mediaSlots).length, 198);
 const retiredId = "james-galbraith-kirkpatrick/cup-ii";

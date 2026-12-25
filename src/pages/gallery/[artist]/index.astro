@@ -5,6 +5,7 @@ import ImageGallery from "../../../components/ImageGallery.astro";
 import ArtistLayout from "../../../layouts/ArtistLayout.astro";
 import FigmaArtistProfile from "../../../components/FigmaArtistProfile.astro";
 import { mediaSource } from "../../../data/media";
+import { artistSchema } from "../../../data/seo";
 
 export async function getStaticPaths() {
   const artists = await getCollection("artists");
@@ -20,7 +21,7 @@ const artistArtworks = artist.data.artworkIds.map((id) => artworkById.get(id)).f
 {artist.data.profileVariant === "figma-2026" ? (
   <FigmaArtistProfile artist={artist.data} works={artistArtworks}><Content /></FigmaArtistProfile>
 ) : (
-<ArtistLayout name={artist.data.name} description={artist.data.seoDescription} image={mediaSource(artist.data.portrait)}>
+<ArtistLayout name={artist.data.name} description={artist.data.seoDescription} image={mediaSource(artist.data.portrait)} schema={artistSchema(artist.data, artistArtworks)}>
   <main id="content" class:list={["interior-main", "artist-page", `artist-page--${artist.data.profileVariant}`]}>
     <section class="artist-profile">
       <img class="artist-profile-portrait" src={mediaSource(artist.data.portrait)} alt={`${artist.data.name} portrait`} width="900" height="1200" />

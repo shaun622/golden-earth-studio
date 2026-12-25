@@ -1,0 +1,119 @@
+---
+import InteriorLayout from "../layouts/InteriorLayout.astro";
+import FigmaCommission from "../components/FigmaCommission.astro";
+import { SITE } from "../data/seo";
+import "../styles/gallery-2026.css";
+
+// Bespoke commissions: what the studio makes, how a commission works and work already made for clients' homes.
+const steps = [
+  { title: "Conversation", text: "Tell us about your space, the piece you imagine and your timeline. We can visit the site or meet with your interior designer or architect." },
+  { title: "Material", text: "We collect clay, stone, timber or metal from your project during construction. If there is none, artists work with clay reclaimed from London construction sites." },
+  { title: "Artist and proposal", text: "We introduce the artists best suited to your brief. They develop a proposal with dimensions and material references, and we share a quote." },
+  { title: "Making and installation", text: "We arrange delivery of the material to the artist, who makes the work in their studio. We then arrange delivery and installation, and record the story of where its material came from." },
+];
+
+const projects = [
+  {
+    title: "Red Earth",
+    artist: "Adam Weismann",
+    text: "A rammed-earth triptych made from the clay dug out to create the basement it now hangs in, its bands of colour retracing the ground that was lifted away.",
+    image: "/assets/journal/circularity/red-earth-triptych.webp", width: 1600, height: 1200,
+    alt: "Adam Weismann's rammed-earth triptych of three red clay panels on a dark wall above an orange sofa",
+    href: "/gallery/adam-weismann/red-earth/",
+  },
+  {
+    title: "Unearthing Series #5",
+    artist: "Eleanor Herbosch",
+    text: "A tall clay painting with two dark ridges of raised earth, made with London construction clay and commissioned to hang above a fireplace.",
+    image: "/assets/journal/circularity/unearthing-series-5-fireplace.jpg", width: 531, height: 900,
+    alt: "Unearthing Series #5 by Eleanor Herbosch hanging above a marble fireplace in a living room at Wimbledon Walled Villas",
+    href: "/gallery/eleanor-herbosch/unearthing-series-5/",
+  },
+  {
+    title: "Untitled (GES#8)",
+    artist: "Alexandra Yan Wong",
+    text: "A large square work, 140 by 140 cm, pairing a clay-brown field with a pale paper panel of bold black strokes, framed in oak.",
+    image: "/assets/artworks/alexandra-yan-wong/ges-8-card.webp", width: 944, height: 1600,
+    alt: "Untitled (GES#8) by Alexandra Yan Wong, framed on a dark blue wall between two brass wall lights",
+    href: "/gallery/alexandra-yan-wong/ges-8/",
+  },
+];
+
+
+const description = "Bespoke art for interiors, commissioned from the construction by-products of your own project. Site-specific artworks and functional ware by Golden Earth Studio's artists.";
+const schema = [{
+  "@type": "Service",
+  "@id": `${SITE}/bespoke-commissions/#service`,
+  name: "Bespoke art commissions for interiors",
+  serviceType: "Bespoke artwork commission",
+  description,
+  url: `${SITE}/bespoke-commissions/`,
+  provider: { "@id": `${SITE}/#organization` },
+  areaServed: "GB",
+}];
+---
+<InteriorLayout className="figma-interior" title="Bespoke Art Commissions for Interiors" description={description} image="/assets/journal/circularity/red-earth-triptych.webp" schema={schema}>
+  <main id="content" class="figma-artist commission-page">
+    <section class="figma-profile" aria-labelledby="commission-page-heading">
+      <img class="commission-hero" src="/assets/journal/circularity/fireplace.webp" alt="A clay painting by Eleanor Herbosch above a marble fireplace with tea bowls by Shiro Shimizu and a conical bowl by Louis Vincent, at Wimbledon Walled Villas" width="1065" height="1600" />
+      <div class="figma-profile-copy">
+        <h1 id="commission-page-heading">Bespoke Commissions</h1>
+        <p class="commission-lead">Art for your interiors, made from the ground it stands on.</p>
+        <p>Golden Earth Studio commissions site-specific artworks and functional ware from the construction by-products of your own project: the clay excavated for a basement, stone off-cuts, salvaged timber and metal. We pair you with an artist from our gallery, who transforms that material into a unique piece for your space, with a provenance no other artwork can share.</p>
+        <p>We work on single pieces and whole collections, for private homes, interior designers, developers and hotels. If your project has no material of its own, our artists work with clay reclaimed from London construction sites.</p>
+        <p class="figma-profile-contact"><a href="#contact">Start a commission</a></p>
+      </div>
+    </section>
+
+    <section class="figma-profile-works commission-section" aria-labelledby="process-heading">
+      <h2 id="process-heading">How a commission works</h2>
+      <ol class="commission-steps">
+        {steps.map((step, index) => (
+          <li>
+            <span class="commission-step-number">{String(index + 1).padStart(2, "0")}</span>
+            <h3>{step.title}</h3>
+            <p>{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+
+    <section class="figma-profile-works commission-section" aria-labelledby="projects-heading">
+      <h2 id="projects-heading">Past commissions</h2>
+      <div class="figma-work-grid">
+        {projects.map((project) => (
+          <article class="commission-project">
+            <a href={project.href} class="commission-project-image"><img src={project.image} alt={project.alt} width={project.width} height={project.height} loading="lazy" /></a>
+            <h3><a href={project.href}>{project.title}</a> <span>{project.artist}</span></h3>
+            <p>{project.text}</p>
+          </article>
+        ))}
+      </div>
+      <p class="commission-more">See commissioned works in place in <a href="/journal/circularity-exhibition/">Circularity</a>, our exhibition at Wimbledon Walled Villas.</p>
+    </section>
+
+    <FigmaCommission heading="Start a commission" text="Tell us about your project and what you have in mind. We'll reply to arrange a conversation, and can visit your site or meet your designer." />
+  </main>
+</InteriorLayout>
+
+<style>
+  .commission-page .figma-profile { align-items: start; }
+  .commission-hero { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+  .commission-page .figma-profile-copy .commission-lead { font: italic 400 21px/1.6 var(--serif); letter-spacing: .5px; color: #595952; }
+  .commission-section { margin-top: 115px; }
+  .commission-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 45px; margin: 0; padding: 0; list-style: none; color: #808080; }
+  .commission-step-number { display: block; margin-bottom: 14px; font: 400 22px/1.6 var(--serif); }
+  .commission-steps h3, .commission-project h3 { margin: 0 0 10px; font: 400 18px/1.5 var(--serif); color: #595952; }
+  .commission-steps p, .commission-project p, .commission-more { margin: 0; font: 300 14px/24px var(--body); letter-spacing: .7px; color: #808080; }
+  .commission-project-image { display: block; aspect-ratio: .59; overflow: hidden; margin-bottom: 22px; }
+  .commission-project-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms ease; }
+  .commission-project-image:hover img, .commission-project-image:focus-visible img { transform: scale(1.03); }
+  .commission-project h3 span { display: block; font: 300 14px/1.6 var(--body); letter-spacing: 1px; color: #808080; }
+  .commission-more { margin-top: 40px; }
+  @media (max-width: 1100px) { .commission-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 760px) {
+    .commission-section { margin-top: 70px; }
+    .commission-steps { grid-template-columns: 1fr; gap: 32px; }
+    .commission-steps p, .commission-project p, .commission-more { font-size: 16px; line-height: 26px; }
+  }
+</style>

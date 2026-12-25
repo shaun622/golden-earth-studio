@@ -7,6 +7,7 @@ import ImageGallery from "./ImageGallery.astro";
 import FigmaArtworkCard from "./FigmaArtworkCard.astro";
 import FigmaCommission from "./FigmaCommission.astro";
 import "../styles/gallery-2026.css";
+import { artistSchema } from "../data/seo";
 interface Props { artist: CollectionEntry<"artists">["data"]; works: CollectionEntry<"artworks">["data"][]; }
 const { artist, works } = Astro.props;
 // Sold pieces lead the artist's artworks, each group keeping the artist's chosen order.
@@ -15,7 +16,7 @@ const contactName = artist.name.split(" ")[0];
 const profileArtwork = artist.profileArtworkImage ? resolveMedia(artist.profileArtworkImage) : undefined;
 const hasArtwork = works.length > 0 || Boolean(profileArtwork);
 ---
-<InteriorLayout className="figma-interior" title={artist.name} description={artist.seoDescription} image={mediaSource(artist.portrait)}>
+<InteriorLayout className="figma-interior" title={artist.name} description={artist.seoDescription} image={mediaSource(artist.portrait)} schema={artistSchema(artist, works)}>
   <main id="content" class:list={["figma-artist", `figma-artist--${artist.slug}`, { "figma-artist--without-works": !hasArtwork }]}>
     <section class="figma-profile" aria-labelledby="artist-heading">
       <MediaSlot media={artist.portrait} className="figma-profile-portrait" alt={`${artist.name} portrait`} loading="eager" />

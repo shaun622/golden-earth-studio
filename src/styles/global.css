@@ -359,6 +359,14 @@ img { height: auto; }
   letter-spacing: 0.05em;
 }
 
+/* The gallery's plain description under the motto, in the same voice but quieter. */
+.intro .intro-line {
+  max-width: 34rem;
+  margin-top: 1.4rem;
+  font-size: 0.88em;
+  line-height: 1.7;
+}
+
 .small-rule {
   display: block;
   width: 2rem;
