@@ -8,6 +8,7 @@ import { resolveMedia } from "../data/media";
 import { getCollection } from "astro:content";
 import { mediaSource } from "../data/media";
 import BaseLayout from "../layouts/BaseLayout.astro";
+import { TAGLINE } from "../data/seo";
 // Hand-picked works for the homepage strip; the browser shuffles their order on each visit.
 const featuredIds = [
   "eleanor-herbosch/unearthing-series-1", "adam-weismann/terre-verte", "louis-vincent/bowl-iii", "jacob-chan/lotus-set",
@@ -39,8 +40,8 @@ const exhibitions = [
 ---
 
 <BaseLayout
-  title="Golden Earth Studio – Art for the Anthropocene"
-  description="Golden Earth Studio is a platform for creatives and landscape developers to embrace circularity."
+  title="Golden Earth Studio | Conscious Art Gallery & Bespoke Art, London"
+  description={TAGLINE}
 >
   <main id="content" class="page-frame">
     <section class="hero" aria-label="Subsurface by Hal Strode">
@@ -59,6 +60,10 @@ const exhibitions = [
         <p data-reveal style="--reveal-delay: 140ms">
           Bridging the gap between creatives and<br />
           construction in pursuit of <em>circularity.</em>
+        </p>
+        <p class="intro-line" data-reveal style="--reveal-delay: 280ms">
+          A conscious art gallery representing fine art and functional ware made from local, reclaimed materials.
+          Bespoke artworks for interiors, available by commission.
         </p>
       </div>
     </section>

@@ -6,6 +6,7 @@ import ImageGallery from "../../../components/ImageGallery.astro";
 import ArtworkLayout from "../../../layouts/ArtworkLayout.astro";
 import FigmaArtworkDetail from "../../../components/FigmaArtworkDetail.astro";
 import { mediaSource } from "../../../data/media";
+import { artworkDescription, artworkSchema } from "../../../data/seo";
 
 export async function getStaticPaths() {
   const artworks = (await getCollection("artworks")).filter((artwork) => !artwork.data.hidden);
@@ -25,7 +26,7 @@ const realImages = artwork.data.gallery.flatMap((item) => {
 {artwork.data.detailVariant === "figma-2026" ? (
   artwork.body?.trim() ? <FigmaArtworkDetail artwork={artwork.data}><Content /></FigmaArtworkDetail> : <FigmaArtworkDetail artwork={artwork.data} />
 ) : (
-<ArtworkLayout title={artwork.data.title} artist={artwork.data.artistName} description={artwork.data.seoDescription} image={mediaSource(artwork.data.mainImage)}>
+<ArtworkLayout title={artwork.data.title} artist={artwork.data.artistName} description={artworkDescription(artwork.data)} image={mediaSource(artwork.data.mainImage)} schema={artworkSchema(artwork.data)}>
   <main id="content" class="interior-main artwork-page">
     <section class="artwork-detail">
       <div class="artwork-detail-copy">

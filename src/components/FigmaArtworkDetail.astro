@@ -7,6 +7,7 @@ import FigmaCommission from "./FigmaCommission.astro";
 import { mediaSource, resolveMedia } from "../data/media";
 import { getCollection } from "astro:content";
 import { relatedPool } from "../data/related";
+import { artworkDescription, artworkSchema } from "../data/seo";
 import "../styles/gallery-2026.css";
 import sharp from "sharp";
 interface Props { artwork: CollectionEntry<"artworks">["data"]; }
@@ -39,7 +40,7 @@ const stackAspect = Math.min(...[asset, ...extraImages].filter((image) => image.
 const headingEms = (0.42 * displayTitle.length + 0.45 * artwork.artistName.length).toFixed(2);
 const landscape = artwork.artistSlug === "edie-evans";
 ---
-<InteriorLayout className="figma-interior" title={`${displayTitle} | ${artwork.artistName}`} description={artwork.seoDescription} image={mediaSource(artwork.mainImage)}>
+<InteriorLayout className="figma-interior" title={`${displayTitle} | ${artwork.artistName}`} description={artworkDescription(artwork)} image={mediaSource(artwork.mainImage)} schema={artworkSchema(artwork)}>
   <main id="content" class:list={["figma-product", { "figma-product--described": hasDescription, "figma-product--landscape": landscape, "figma-product--screen": artwork.slug === "tiled-screen", "figma-product--wide": artwork.wideMedia }]}>
     <section class="figma-product-detail" aria-labelledby="artwork-heading">
       <div class="figma-product-columns">

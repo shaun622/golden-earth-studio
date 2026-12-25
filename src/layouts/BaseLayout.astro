@@ -1,14 +1,18 @@
 ---
 import "../styles/global.css";
+import { organization, website } from "../data/seo";
 
 interface Props {
   title: string;
   description: string;
   image?: string;
   noindex?: boolean;
+  schema?: Record<string, unknown>[];
 }
 
-const { title, description, image = "/assets/images/hero-fallback.webp", noindex = true } = Astro.props;
+const { title, description, image = "/assets/images/hero-fallback.webp", noindex = false, schema = [] } = Astro.props;
+// Structured data for search engines: the gallery itself on every page, plus whatever the page describes.
+const jsonLd = JSON.stringify({ "@context": "https://schema.org", "@graph": [organization, website, ...schema] }).replace(/</g, "\\u003c");
 const canonical = new URL(Astro.url.pathname, Astro.site || "https://goldenearthstudio.co.uk");
 const socialImage = new URL(image, Astro.site || "https://goldenearthstudio.co.uk");
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
@@ -35,6 +39,7 @@ const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY;
     <link rel="preload" href="/assets/fonts/baskervville-regular.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/assets/fonts/gill-sans-mt-light.ttf" as="font" type="font/ttf" crossorigin />
     <title>{title}</title>
+    <script type="application/ld+json" set:html={jsonLd} />
   </head>
   <body>
     <slot />

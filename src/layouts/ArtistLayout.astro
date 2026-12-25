@@ -1,8 +1,8 @@
 ---
 import InteriorLayout from "./InteriorLayout.astro";
-interface Props { name: string; description: string; image?: string; }
+interface Props { name: string; description: string; image?: string; schema?: Record<string, unknown>[]; }
 const { name, description, image } = Astro.props;
 ---
-<InteriorLayout title={name} description={description} image={image} eyebrow="Artist">
+<InteriorLayout title={name} description={description} image={image} eyebrow="Artist" schema={Astro.props.schema}>
   <slot />
 </InteriorLayout>
