@@ -12,6 +12,14 @@ const steps = [
   { title: "Making and installation", text: "We deliver the material to the artist, who creates the work in their studio. On completion, we coordinate delivery and installation, and document the provenance of the material." },
 ];
 
+// Circularity shows the artists' work in a home; not every piece there was commissioned.
+const exhibition = [
+  { src: "/assets/journal/circularity/living-room.webp", alt: "A living room in West Villa with a large clay painting above a marble fireplace, black tea bowls on the mantel and terracotta bull sculptures on a low table", width: 1600, height: 1013 },
+  { src: "/assets/journal/circularity/living-room-bulls.webp", alt: "Terracotta bull sculptures on an oval wooden table in front of a marble fireplace and a large clay painting between linen curtains", width: 1067, height: 1600 },
+  { src: "/assets/journal/circularity/tablescape.webp", alt: "Stacked clay plates, bowls and cups with metal cutlery on a dining table in low sunlight", width: 1066, height: 1600 },
+  { src: "/assets/journal/circularity/tea-bowls.webp", alt: "Three black tea bowls on a marble mantelpiece beneath the edge of a clay painting", width: 1065, height: 1600 },
+];
+
 const projects = [
   {
     title: "Red Earth",
@@ -50,18 +58,31 @@ const schema = [{
   url: `${SITE}/bespoke-commissions/`,
   provider: { "@id": `${SITE}/#organization` },
   areaServed: "GB",
+  offers: { "@type": "Offer", priceSpecification: { "@type": "PriceSpecification", minPrice: 250, priceCurrency: "GBP" } },
 }];
 ---
 <InteriorLayout className="figma-interior" title="Bespoke Art Commissions for Interiors" description={description} image="/assets/journal/circularity/red-earth-triptych.webp" schema={schema}>
   <main id="content" class="figma-artist commission-page">
-    <section class="figma-profile" aria-labelledby="commission-page-heading">
+    <section class="figma-profile commission-intro" aria-labelledby="commission-page-heading">
       <img class="commission-hero" src="/assets/journal/circularity/fireplace.webp" alt="A clay painting by Eleanor Herbosch above a marble fireplace with tea bowls by Shiro Shimizu and a conical bowl by Louis Vincent, at Wimbledon Walled Villas" width="1065" height="1600" />
       <div class="figma-profile-copy">
-        <h1 id="commission-page-heading">Bespoke Commissions</h1>
-        <p class="commission-lead">Art for your interiors, made from the ground it stands on.</p>
-        <p>Golden Earth Studio commissions site-specific artworks and functional ware from the construction by-products of your own project: the clay excavated for a basement, stone off-cuts, salvaged timber and metal. We pair you with an artist from our gallery, who transforms that material into a unique piece for your space, with a provenance no other artwork can share.</p>
-        <p>We work on single pieces and whole collections, for private homes, interior designers, developers and hotels. If your project has no material of its own, our artists work with clay reclaimed from London construction sites.</p>
-        <p class="figma-profile-contact"><a href="#contact">Start a commission</a></p>
+        <h1 id="commission-page-heading">Commission an artwork for your space</h1>
+        <p class="commission-lead">Art made from the ground it stands on.</p>
+        <p>We pair you with an artist from our gallery, who transforms material from your own project into a unique piece for your space. We work on single pieces and whole collections, for private homes, interior designers, developers and hotels.</p>
+        <ul class="commission-facts">
+          <li>Commissions from £250</li>
+          <li>Typically 12 weeks</li>
+        </ul>
+        <a class="commission-button" href="#contact">Start a commission</a>
+      </div>
+    </section>
+
+    <section class="commission-section commission-ground" aria-labelledby="ground-heading">
+      <img src="/assets/commissions/excavation-site.jpg" alt="Two orange excavators digging out clay on a residential construction site" width="724" height="1086" loading="lazy" />
+      <div>
+        <h2 id="ground-heading">It begins on site</h2>
+        <p>Your artwork can be made from the construction by-products of your own project: the clay excavated for a basement, stone off-cuts, salvaged timber and metal. It gives the piece a provenance no other artwork can share.</p>
+        <p>If your project has no material of its own, our artists work with clay reclaimed from London construction sites.</p>
       </div>
     </section>
 
@@ -89,7 +110,15 @@ const schema = [{
           </article>
         ))}
       </div>
-      <p class="commission-more">See commissioned works in place in <a href="/journal/circularity-exhibition/">Circularity</a>, our exhibition at Wimbledon Walled Villas.</p>
+    </section>
+
+    <section class="figma-profile-works commission-section" aria-labelledby="exhibition-heading">
+      <h2 id="exhibition-heading">Art in interiors: our Circularity exhibition</h2>
+      <div class="commission-exhibition">
+        {exhibition.map((photo) => <img src={photo.src} alt={photo.alt} width={photo.width} height={photo.height} loading="lazy" />)}
+      </div>
+      <p class="commission-more">Works by our artists at Wimbledon Walled Villas. <a href="/journal/circularity-exhibition/">See the full exhibition</a></p>
+      <a class="commission-button" href="#contact">Start a commission</a>
     </section>
 
     <FigmaCommission heading="Start a commission" text="Tell us about your project and what you have in mind. We'll reply to arrange a conversation, and can visit your site or meet your designer." />
@@ -99,7 +128,18 @@ const schema = [{
 <style>
   .commission-page .figma-profile { align-items: start; }
   .commission-hero { width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
-  .commission-page .figma-profile-copy .commission-lead { font: italic 400 21px/1.6 var(--serif); letter-spacing: .5px; color: #595952; }
+  .commission-page .figma-profile-copy h1 { margin-bottom: 18px; color: #595952; }
+  .commission-page .figma-profile-copy .commission-lead { margin-bottom: 32px; font: 400 clamp(34px, 4.4vw, 58px)/1.15 var(--serif); letter-spacing: 0; color: #595952; text-wrap: balance; }
+  .commission-facts { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 0 0 32px; padding: 0; list-style: none; font: 400 18px/1.5 var(--serif); color: #595952; }
+  .commission-button { display: inline-block; padding: 13px 28px; border-radius: 6px; background: #595952; color: #fff; font: 300 16px/1.5 var(--body); letter-spacing: .5px; transition: background 200ms ease; }
+  .commission-button:hover, .commission-button:focus-visible { background: #3f3f3a; color: #fff; }
+  .commission-ground { display: grid; grid-template-columns: 410px minmax(0, 1fr); gap: 37px; align-items: center; }
+  .commission-ground img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
+  .commission-ground h2 { margin: 0 0 22px; font: 400 30px/1.3 var(--serif); color: #595952; }
+  .commission-ground p { max-width: 38em; margin: 0 0 20px; font: 300 16px/30px var(--body); letter-spacing: .2px; color: #808080; }
+  .commission-exhibition { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 45px; }
+  .commission-exhibition img { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; }
+  .commission-exhibition img:first-child { grid-column: 1 / -1; aspect-ratio: 1600 / 1013; }
   .commission-section { margin-top: 115px; }
   .commission-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 45px; margin: 0; padding: 0; list-style: none; color: #808080; }
   .commission-step-number { display: block; margin-bottom: 14px; font: 400 22px/1.6 var(--serif); }
@@ -109,9 +149,15 @@ const schema = [{
   .commission-project-image img { width: 100%; height: 100%; object-fit: cover; transition: transform 700ms ease; }
   .commission-project-image:hover img, .commission-project-image:focus-visible img { transform: scale(1.03); }
   .commission-project h3 span { display: block; font: 300 14px/1.6 var(--body); letter-spacing: 1px; color: #808080; }
-  .commission-more { margin-top: 40px; }
-  @media (max-width: 1100px) { .commission-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .commission-more { margin: 30px 0; }
+  .commission-more a { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 1100px) { .commission-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } .commission-ground { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: 45px; } }
   @media (max-width: 760px) {
+    .commission-intro .figma-profile-copy { order: -1; }
+    .commission-ground { grid-template-columns: 1fr; gap: 30px; }
+    .commission-ground p { line-height: 28px; }
+    .commission-exhibition { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .commission-exhibition img:last-child { grid-column: 1 / -1; aspect-ratio: 4 / 5; }
     .commission-section { margin-top: 70px; }
     .commission-steps { grid-template-columns: 1fr; gap: 32px; }
     .commission-steps p, .commission-project p, .commission-more { font-size: 16px; line-height: 26px; }

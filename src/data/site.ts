@@ -13,7 +13,7 @@ export const navigation = [
   { label: "Gallery", href: "/gallery/" },
   { label: "Journal", href: "/journal/" },
   { label: "Our Mission", href: "/our-mission/" },
-  { label: "Bespoke", href: "/bespoke-commissions/" },
+  { label: "Commissions", href: "/bespoke-commissions/" },
 ];
 
 export function isCurrentPath(currentPath: string, href: string) {
