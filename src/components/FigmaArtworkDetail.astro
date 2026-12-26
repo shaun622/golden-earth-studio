@@ -53,6 +53,7 @@ const landscape = artwork.artistSlug === "edie-evans";
             {artwork.materials && <div><dt class="visually-hidden">Materials</dt><dd>{artwork.materials}</dd></div>}
             {!artwork.sold && artwork.price && <div><dt class="visually-hidden">Price</dt><dd>{artwork.price}</dd></div>}
           </dl>
+          {artwork.sold && <p class="figma-product-commission"><a href="/bespoke-commissions/">Commission a similar piece</a></p>}
           {hasDescription && <div class="figma-product-description"><slot /></div>}
           <section class="figma-enquiry" aria-labelledby="enquire-heading">
             <h2 id="enquire-heading">{artwork.sold ? `Ask about similar works by ${artwork.artistName}` : "Buy this artwork"}</h2>
