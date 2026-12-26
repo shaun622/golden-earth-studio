@@ -122,13 +122,18 @@ const schema = [{
   .commission-button { display: inline-block; min-height: 44px; padding: 9px 16px; border-radius: 6px; background: #e7e7e7; font: 300 16px/1.6 var(--body); }
   .commission-section { margin-top: 115px; }
   .commission-site { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: cover; }
-  /* Enquiry section: site photo, then text, then the form. Phones stack it as text, form, photo. */
+  /* Enquiry section: site photo, text, form. Narrow windows put the form under the text; phones stack all three.
+     The form column never drops below the 300px its security check needs. */
   @media (min-width: 601px) {
-    .commission-page :global(.figma-commission) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.25fr); gap: 28px; align-items: start; }
-    .commission-page :global(.figma-commission > *) { grid-row: 1; }
-    .commission-site { grid-column: 1; }
-    .commission-page :global(.figma-commission-copy) { grid-column: 2; }
-    .commission-page :global(.contact-form--figma) { grid-column: 3; }
+    .commission-page :global(.figma-commission) { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); grid-template-rows: auto 1fr; gap: 28px; align-items: start; }
+    .commission-site { grid-area: 1 / 1 / span 2; }
+    .commission-page :global(.figma-commission-copy) { grid-area: 1 / 2; }
+    .commission-page :global(.contact-form--figma) { grid-area: 2 / 2; }
+  }
+  @media (min-width: 901px) {
+    .commission-page :global(.figma-commission) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 300px; grid-template-rows: none; }
+    .commission-site { grid-area: 1 / 1; }
+    .commission-page :global(.contact-form--figma) { grid-area: 1 / 3; }
   }
   @media (min-width: 1101px) {
     .commission-page :global(.figma-commission) { grid-template-columns: 410px minmax(0, 1fr) 335px; gap: 45px; }
