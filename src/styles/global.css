@@ -367,6 +367,8 @@ img { height: auto; }
   line-height: 1.7;
 }
 
+.intro .intro-line a { text-decoration: underline; text-underline-offset: 0.25em; }
+
 .small-rule {
   display: block;
   width: 2rem;
