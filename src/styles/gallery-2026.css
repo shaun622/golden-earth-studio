@@ -50,6 +50,11 @@
 .figma-product-columns { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 80px; align-items: start; }
 .figma-product-facts { margin: 0 0 170px; font: 300 16px/22px var(--body); color: #808080; }
 .figma-product--described .figma-product-facts { margin-bottom: 60px; }
+/* Sold works link to commissions right under the facts, taking over the space the facts leave below them. */
+.figma-product .figma-product-facts:has(+ .figma-product-commission) { margin-bottom: 22px; }
+.figma-product-commission { margin: 0 0 170px; font: 300 16px/22px var(--body); color: #808080; }
+.figma-product--described .figma-product-commission { margin-bottom: 60px; }
+.figma-product-commission a { text-decoration: underline; text-underline-offset: 3px; }
 .figma-product-description { margin: 0 0 160px; color: #808080; }
 .figma-product-description p { margin: 0 0 14px; font: 300 15px/21px var(--body); letter-spacing: .2px; }
 .figma-enquiry { max-width: 335px; }
@@ -146,6 +151,7 @@
   .figma-product-heading a { display: block; margin-top: 10px; font-size: 25px; line-height: 1.35; }
   .figma-product-columns, .figma-product--wide .figma-product-columns { grid-template-columns: 1fr; gap: 40px; }
   .figma-product-facts { margin-bottom: 35px; }
+  .figma-product .figma-product-commission { margin-bottom: 35px; }
   .figma-enquiry h2 { padding-bottom: 14px; margin-top: 0; margin-bottom: 20px; }
   .figma-product-media { width: 100%; justify-self: start; margin-top: 0; }
   .figma-product-photos { gap: 20px; }
