@@ -36,7 +36,7 @@ assert.equal(interior.gallery.artworks.length, 87);
 for (const card of interior.gallery.artworks.filter(card => !hiddenArtworkRoutes.has(card.href))) assert.ok(fs.existsSync(`dist${card.href}index.html`), `Broken Artworks tab link ${card.href}`);
 assert.equal([...gallery.matchAll(/<article class="reference-catalogue-card"/g)].length, 102 - hiddenArtworkRoutes.size);
 assert.ok(gallery.indexOf('id="artwork-tab"') < gallery.indexOf('id="artists-tab"'));
-assert.equal(ledger.generated.length, 130);
+assert.equal(ledger.generated.length, 131); // includes /bespoke-commissions/
 assert.equal(Object.keys(catalogue).length, 88);
 assert.equal(Object.keys(mediaSlots).length, 198);
 const retiredId = "james-galbraith-kirkpatrick/cup-ii";
@@ -279,6 +279,7 @@ assert.ok(buyPage.includes(">Buy this artwork</h2>") && buyPage.includes('name="
 assert.ok(buyPage.includes("I&#39;d like to buy Plate by Louis Vincent.") && !/<textarea[^>]*required[^>]*>I&#39;d like/.test(buyPage), "Buy form message must be pre-filled and optional");
 const soldPage = html("/gallery/louis-vincent/plate-ii/");
 assert.ok(soldPage.includes(">Ask about similar works by Louis Vincent</h2>") && soldPage.includes('name="intent" value="similar"') && !soldPage.includes('name="postcode"'), "Sold works must ask about similar works");
+assert.ok(soldPage.includes('<a href="/bespoke-commissions/">Commission a similar piece</a>') && !buyPage.includes("Commission a similar piece"), "Only sold works must link to commissions");
 assert.ok(!allUpdatedHtml.includes(">Enquire now</h2>"), "Old enquiry heading remains");
 // Gallery "Available" filter: every sold work's card is marked, and nothing else.
 const soldIds = fs.readdirSync("src/content/artworks", { recursive: true }).filter(file => String(file).endsWith(".md")).map(file => record(`src/content/artworks/${file}`).data).filter(data => data.sold).map(data => `/gallery/${data.id}/`);

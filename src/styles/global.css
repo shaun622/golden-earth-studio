@@ -359,6 +359,16 @@ img { height: auto; }
   letter-spacing: 0.05em;
 }
 
+/* The gallery's plain description under the motto, in the same voice but quieter. */
+.intro .intro-line {
+  max-width: 34rem;
+  margin-top: 1.4rem;
+  font-size: 0.88em;
+  line-height: 1.7;
+}
+
+.intro .intro-line a { text-decoration: underline; text-underline-offset: 0.25em; }
+
 .small-rule {
   display: block;
   width: 2rem;
@@ -809,8 +819,9 @@ img { height: auto; }
   display: grid;
   grid-template-columns: 1fr 0.45fr 1fr;
   gap: clamp(3rem, 8vw, 9rem);
-  /* Roughly 25% shorter than the original WordPress footer. */
-  padding: clamp(1.5rem, 2vw, 2rem) clamp(3.5rem, 6vw, 6rem);
+  /* The same visible space on all four sides; top and bottom allow for the space built into the text lines and icons. */
+  --footer-space: clamp(2rem, 3vw, 3rem);
+  padding: calc(var(--footer-space) - 0.35rem) var(--footer-space);
   background: var(--olive);
   color: var(--white);
 }
@@ -944,6 +955,9 @@ img { height: auto; }
 
 .email-copied {
   position: absolute;
+  /* Parked at the top until copy-email.ts places it; otherwise it sits after the footer and makes the page taller. */
+  top: 0;
+  left: 0;
   z-index: 20;
   margin: 0;
   padding: 0.35rem 0.75rem;
@@ -1226,7 +1240,8 @@ img { height: auto; }
   .site-footer {
     min-height: 0;
     gap: 3rem;
-    padding: 3.5rem 1.5rem;
+    /* Leaves room for the 300px verification box on narrow phones. */
+    --footer-space: 1.5rem;
   }
 
   .footer-nav {
