@@ -135,6 +135,7 @@ function render() {
   renderWaiting();
   if (state.view === "calendar") renderCalendar();
   if (state.view === "upcoming") renderList();
+  renderScheduled();
   renderGrid();
   renderLibrary();
 }
@@ -230,6 +231,33 @@ function plannedGrid() {
   return state.posts.filter((post) => post.type !== "story" && post.status !== "posted").sort((a, b) => b.publishAt.localeCompare(a.publishAt));
 }
 
+/** The same posts in date order, soonest first, to shuffle while watching the grid. */
+function renderScheduled() {
+  const posts = plannedGrid().reverse();
+  $("[data-scheduled]").innerHTML = posts.length ? posts.map((post, index) => {
+    const thumb = thumbOf(post, 200);
+    const when = new Date(post.publishAt).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+    return `<li class="studio-scheduled-item" draggable="true" data-drag="post:${post.id}" data-grid-post="${post.id}">
+      <button type="button" class="studio-scheduled-open" data-open-post="${post.id}">
+        <span class="studio-scheduled-thumb">${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />` : ""}</span>
+        <span><strong>${when}</strong>${TYPE_LABEL[post.type]}<br />${STATUS_LABEL[post.status]}</span></button>
+      <span class="studio-scheduled-move">
+        ${index ? `<button type="button" data-shift="${post.id}" data-to="${posts[index - 1].id}" data-way="up" aria-label="Move the ${when} post earlier">↑</button>` : ""}
+        ${index < posts.length - 1 ? `<button type="button" data-shift="${post.id}" data-to="${posts[index + 1].id}" data-way="down" aria-label="Move the ${when} post later">↓</button>` : ""}
+      </span></li>`;
+  }).join("") : `<li class="studio-empty">Nothing scheduled yet. Drag a photo here from Add photos.</li>`;
+}
+
+root.addEventListener("click", async (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>("[data-shift]");
+  if (!button) return;
+  const { shift, to, way } = button.dataset;
+  const saved = reorder(shift!, to!);
+  // The list has been redrawn: keep the keyboard on the post that moved.
+  (root.querySelector<HTMLElement>(`[data-shift="${shift}"][data-way="${way}"]`) || root.querySelector<HTMLElement>(`[data-shift="${shift}"]`))?.focus();
+  await saved;
+});
+
 const TILE_ICON = { grid: "", carousel: "❐", reel: "▶", story: "" };
 
 function renderGrid() {
@@ -270,7 +298,7 @@ function renderLibrary() {
   const used = new Set(state.posts.flatMap((post) => post.media.map((item) => item.url)));
   const items = state.library.slice().sort((a, b) => b.addedAt - a.addedAt);
   $("[data-library]").innerHTML = items.length ? items.map((item) => `<div class="studio-library-item${used.has(item.url) ? " is-used" : ""}">
-      <button type="button" class="studio-library-thumb" draggable="true" data-drag="media:${item.id}" data-use-media="${item.id}" title="${used.has(item.url) ? "Used in a post. " : ""}Drag to a day or the grid, or click to start a post">${thumbHtml(item.url, item.kind)}</button>
+      <button type="button" class="studio-library-thumb" draggable="true" data-drag="media:${item.id}" data-use-media="${item.id}" title="${used.has(item.url) ? "Used in a post. " : ""}Drag into the list, the grid or a day, or click to write a post">${thumbHtml(item.url, item.kind)}</button>
       <button type="button" class="studio-library-remove" data-remove-media="${item.id}" aria-label="Remove from media">✕</button>
     </div>`).join("") : `<p class="studio-empty">Paste Drive links above to build your library.</p>`;
 }
@@ -333,7 +361,7 @@ root.addEventListener("dragend", () => {
 function dropTarget(event: DragEvent) {
   const element = event.target as HTMLElement;
   if (dragging.startsWith("strip:")) return element.closest<HTMLElement>("[data-strip-index]");
-  return element.closest<HTMLElement>("[data-grid-post], [data-day], [data-grid]");
+  return element.closest<HTMLElement>("[data-grid-post], [data-day], [data-grid], [data-scheduled]");
 }
 root.addEventListener("dragover", (event) => {
   if (!dragging) return;
@@ -355,8 +383,14 @@ root.addEventListener("drop", async (event) => {
   const media = kind === "media" ? state.library.find((item) => item.id === id) : null;
   const post = kind === "post" ? state.posts.find((item) => item.id === id) : null;
   if (media) {
+    // Dropping a photo makes a draft straight away, so orders can be tried out before anything is written.
     const day = target.dataset.day;
-    openPost(null, day ? `${day}T18:00` : nextSlot(), [{ url: media.url, kind: media.kind }]);
+    try {
+      const result = await api<{ post: Post }>("/posts", { method: "POST", body: { type: media.kind === "video" ? "reel" : "grid", publishAt: day ? `${day}T18:00` : nextSlot(), media: [{ url: media.url, kind: media.kind }] } });
+      state.posts.push(result.post);
+      render();
+      if (target.dataset.gridPost) await reorder(result.post.id, target.dataset.gridPost);
+    } catch (error) { alert((error as Error).message); }
     return;
   }
   if (!post) return;
@@ -364,16 +398,20 @@ root.addEventListener("drop", async (event) => {
     const publishAt = `${target.dataset.day}${post.publishAt.slice(10)}`;
     if (publishAt !== post.publishAt) await schedule([{ id: post.id, publishAt }]);
   } else if (target.dataset.gridPost && target.dataset.gridPost !== post.id) {
-    // Later-style reorder: the dates stay in place and the posts swap into them.
-    const order = plannedGrid();
-    const times = order.map((item) => item.publishAt);
-    const from = order.findIndex((item) => item.id === post.id);
-    const to = order.findIndex((item) => item.id === target.dataset.gridPost);
-    if (from < 0 || to < 0) return;
-    order.splice(to, 0, order.splice(from, 1)[0]);
-    await schedule(order.map((item, index) => ({ id: item.id, publishAt: times[index] })).filter((move) => state.posts.find((item) => item.id === move.id)!.publishAt !== move.publishAt));
+    await reorder(post.id, target.dataset.gridPost);
   }
 });
+
+/** Puts a post in another post's place: the dates stay where they are and the posts move between them. */
+async function reorder(id: string, targetId: string) {
+  const order = plannedGrid();
+  const times = order.map((item) => item.publishAt);
+  const from = order.findIndex((item) => item.id === id);
+  const to = order.findIndex((item) => item.id === targetId);
+  if (from < 0 || to < 0) return;
+  order.splice(to, 0, order.splice(from, 1)[0]);
+  await schedule(order.map((item, index) => ({ id: item.id, publishAt: times[index] })).filter((move) => state.posts.find((item) => item.id === move.id)!.publishAt !== move.publishAt));
+}
 
 async function schedule(moves: { id: string; publishAt: string }[]) {
   if (!moves.length) return;

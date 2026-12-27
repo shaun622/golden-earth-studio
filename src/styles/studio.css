@@ -136,13 +136,25 @@
 .studio-comment { display: grid; gap: 8px; }
 .studio-comment .studio-button { justify-self: end; }
 
-/* Workspace: media library | calendar | grid, the way a planning desk is laid out. */
-.studio-workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr) 340px; gap: 40px; align-items: start; }
+/* Workspace: scheduled posts | calendar | grid, the way a planning desk is laid out. */
+.studio-workspace { display: grid; grid-template-columns: 240px minmax(0, 1fr) 340px; gap: 36px; align-items: start; }
 .studio-panel-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; min-height: 59px; padding-bottom: 14px; margin-bottom: 20px; border-bottom: 1px solid #a7a79f; }
 .studio-panel-head h2 { margin: 0; font: 400 22px/1.6 var(--serif); color: #808080; }
 .studio-library, .studio-gridcol { position: sticky; top: 24px; max-height: calc(100vh - 48px); overflow: auto; }
 .studio-add-media { display: grid; gap: 8px; margin-bottom: 14px; }
 .studio-add-media-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.studio-scheduled { display: grid; gap: 8px; margin: 14px 0 20px; padding: 0; list-style: none; }
+.studio-scheduled-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; align-items: center; padding-bottom: 8px; border-bottom: 1px solid #d9d8d1; cursor: grab; }
+.studio-scheduled-open { display: grid; grid-template-columns: 60px minmax(0, 1fr); gap: 12px; align-items: center; padding: 0; border: 0; background: none; color: #595952; font: 300 13px/1.45 var(--body); text-align: left; cursor: inherit; }
+.studio-scheduled-open strong { display: block; font: 400 15px/1.5 var(--serif); }
+.studio-scheduled-thumb { display: block; aspect-ratio: 4 / 5; overflow: hidden; background: #e7e7e7; }
+.studio-scheduled-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.studio-scheduled-move { display: grid; gap: 4px; }
+.studio-scheduled-move button { width: 26px; height: 26px; padding: 0; border: 0; border-radius: 4px; background: #e7e7e7; color: #595952; font-size: 13px; cursor: pointer; }
+.studio-scheduled-item.is-over { outline: 2px solid #595952; outline-offset: 2px; }
+.studio-scheduled.is-over { background: #e7e7e7; }
+.studio-photos .studio-add-media { padding-top: 8px; }
+@media (hover: none) { .studio-scheduled-move button { width: 40px; height: 40px; } }
 .studio-library-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .studio-library-grid .studio-empty { grid-column: 1 / -1; }
 .studio-library-item { position: relative; }

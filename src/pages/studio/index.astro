@@ -26,8 +26,12 @@ const artworks = (await getCollection("artworks"))
     <div class="studio-main" data-app hidden>
       <p class="studio-waiting" data-waiting hidden></p>
       <div class="studio-workspace">
-        <aside class="studio-library" aria-label="Media library">
-          <div class="studio-panel-head"><h2>Media</h2></div>
+        <aside class="studio-library" aria-label="Scheduled posts">
+          <div class="studio-panel-head"><h2>Scheduled</h2></div>
+          <p class="studio-hint">Drag to change the order. The dates stay put and the posts move between them.</p>
+          <ol class="studio-scheduled" data-scheduled></ol>
+          <details class="studio-more studio-photos" data-photos>
+          <summary>Add photos</summary>
           <form class="studio-add-media" data-library-form>
             <label><span>Paste Google Drive links to photos or whole folders</span><textarea name="links" rows="2" placeholder="https://drive.google.com/…"></textarea></label>
             <div class="studio-add-media-row">
@@ -36,8 +40,9 @@ const artworks = (await getCollection("artworks"))
             </div>
             <p class="studio-message" data-library-message aria-live="polite"></p>
           </form>
-          <p class="studio-hint">Drag onto a day or the grid to plan a post.</p>
+          <p class="studio-hint">Drag a photo into the list, the grid or a day to add it as a draft.</p>
           <div class="studio-library-grid" data-library></div>
+          </details>
         </aside>
 
         <section class="studio-centre">
@@ -82,7 +87,7 @@ const artworks = (await getCollection("artworks"))
             <div class="studio-profile"><span class="studio-avatar">GE</span><strong data-ig-username>goldenearthstudio</strong></div>
             <div class="studio-grid" data-grid></div>
           </div>
-          <p class="studio-hint studio-grid-hint">Drag planned posts to change their order: they swap dates. Posts with a dot are planned; the rest are already on Instagram.</p>
+          <p class="studio-hint studio-grid-hint">Drag planned posts here too: the list and calendar follow. Posts with a dot are planned; the rest are already on Instagram.</p>
         </aside>
       </div>
     </div>
