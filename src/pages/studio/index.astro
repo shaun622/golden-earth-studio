@@ -35,7 +35,6 @@ const artworks = (await getCollection("artworks"))
           <form class="studio-add-media" data-library-form>
             <label><span>Paste Google Drive links to photos or whole folders</span><textarea name="links" rows="2" placeholder="https://drive.google.com/…"></textarea></label>
             <div class="studio-add-media-row">
-              <select name="kind" aria-label="Photo or video"><option value="photo">Photos</option><option value="video">Videos</option></select>
               <button type="submit" class="studio-button">Add</button>
             </div>
             <p class="studio-message" data-library-message aria-live="polite"></p>
@@ -115,7 +114,6 @@ const artworks = (await getCollection("artworks"))
               <ol class="studio-media-strip" data-media-list></ol>
               <div class="studio-media-add">
                 <input type="url" data-media-url placeholder="Paste a Google Drive photo or folder link" aria-label="Google Drive link" />
-                <select data-media-kind aria-label="Photo or video"><option value="photo">Photo</option><option value="video">Video</option></select>
                 <button type="button" class="studio-button" data-add-media>Add</button>
               </div>
               <details class="studio-picker" data-picker>
@@ -125,7 +123,28 @@ const artworks = (await getCollection("artworks"))
             </div>
             <label><span>Date and time</span><input type="datetime-local" name="publishAt" required /></label>
             <label><span>Caption <small data-caption-count>0 / 2,200</small></span><textarea name="caption" rows="7" maxlength="2200"></textarea></label>
-            <label data-cover-field hidden><span>Reel cover (Google Drive link)</span><input type="url" name="cover" placeholder="https://drive.google.com/…" /></label>
+            <div class="studio-cover" data-cover-field hidden>
+              <span class="studio-field-label">Reel cover</span>
+              <input type="hidden" name="cover" />
+              <div class="studio-cover-now" data-cover-now></div>
+              <details class="studio-picker" data-frame-picker>
+                <summary>Choose a moment from the reel</summary>
+                <div class="studio-frame">
+                  <video data-frame-video muted playsinline preload="auto" crossorigin="anonymous"></video>
+                  <input type="range" min="0" max="1" step="0.04" value="0" data-frame-time aria-label="Moment in the reel" />
+                  <button type="button" class="studio-button" data-use-frame>Use this moment</button>
+                  <p class="studio-message" data-frame-message aria-live="polite"></p>
+                </div>
+              </details>
+              <details class="studio-picker" data-cover-photos>
+                <summary>Use a photo instead</summary>
+                <div class="studio-picker-grid" data-cover-grid></div>
+                <div class="studio-media-add">
+                  <input type="url" data-cover-url placeholder="Or paste a Google Drive photo link" aria-label="Google Drive link to a cover photo" />
+                  <button type="button" class="studio-button" data-add-cover>Use</button>
+                </div>
+              </details>
+            </div>
             <details class="studio-more">
               <summary>Collaborators, tags, credit and location</summary>
               <div class="studio-fields">

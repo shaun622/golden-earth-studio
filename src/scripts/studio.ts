@@ -292,7 +292,7 @@ function renderGrid() {
 }
 
 // ---------- media library ----------
-type AddedMedia = { media: LibraryItem[]; folder: boolean; repeats?: number; subfolders?: number; errors?: string[] };
+type AddedMedia = { media: LibraryItem[]; folder: boolean; items?: Media[]; repeats?: number; subfolders?: number; errors?: string[] };
 function addedMessage(result: AddedMedia) {
   return [
     `Added ${result.media.length}.`,
@@ -320,7 +320,7 @@ $("[data-library-form]").addEventListener("submit", async (event) => {
   if (!links.length) { message.textContent = "Paste at least one Google Drive link."; return; }
   message.textContent = "Adding…";
   try {
-    const result = await api<AddedMedia>("/media", { method: "POST", body: { items: links.map((url) => ({ url, kind: data.get("kind") })) } });
+    const result = await api<AddedMedia>("/media", { method: "POST", body: { items: links.map((url) => ({ url, kind: "photo" })) } });
     state.library.push(...result.media);
     (form.elements.namedItem("links") as HTMLTextAreaElement).value = "";
     message.textContent = addedMessage(result);
@@ -483,6 +483,45 @@ root.addEventListener("click", (event) => {
 $("[data-new-post]").addEventListener("click", () => openPost(null));
 $("[data-new-event]").addEventListener("click", () => openEvent(null));
 
+// ---------- pop-ups ----------
+/** What a pop-up held when it opened, to tell whether there is anything to save when it closes. */
+const opened = new Map<HTMLDialogElement, string>();
+function contents(dialog: HTMLDialogElement) {
+  const form = dialog.querySelector("form")!;
+  return JSON.stringify([[...new FormData(form).entries()], dialog === postDialog ? [state.draftMedia, $<HTMLTextAreaElement>("[data-comment]").value] : null]);
+}
+async function leave(dialog: HTMLDialogElement) {
+  if ("busy" in dialog.dataset) return;
+  if (!opened.has(dialog) || contents(dialog) === opened.get(dialog)) { dialog.close(); return; }
+  // Closing saves whatever was changed. If saving fails the pop-up stays open and says why.
+  if (dialog === eventDialog) {
+    if ((eventForm.elements.namedItem("title") as HTMLInputElement).value.trim()) eventForm.requestSubmit();
+    else if (confirm("This event has no name, so it can't be saved. Close it anyway?")) dialog.close();
+    return;
+  }
+  const message = $("[data-post-message]");
+  dialog.dataset.busy = "";
+  message.textContent = "Saving…";
+  try {
+    const post = await savePost();
+    await sendTypedComment(post.id);
+    message.textContent = "";
+    dialog.close();
+  } catch (error) { message.textContent = (error as Error).message; }
+  finally { delete dialog.dataset.busy; }
+}
+$$<HTMLDialogElement>(".studio-dialog").forEach((dialog) => {
+  // Only a press that starts and ends outside the box closes it, so selecting text and letting go outside doesn't.
+  const outside = (event: MouseEvent) => {
+    const box = dialog.getBoundingClientRect();
+    return event.target === dialog && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom);
+  };
+  let pressed = false;
+  dialog.addEventListener("pointerdown", (event) => { pressed = outside(event); });
+  dialog.addEventListener("click", (event) => { if (pressed && outside(event)) leave(dialog); pressed = false; });
+  dialog.addEventListener("cancel", (event) => { event.preventDefault(); leave(dialog); });
+});
+
 // ---------- post editor ----------
 const postDialog = $<HTMLDialogElement>("[data-post-dialog]");
 const postForm = $<HTMLFormElement>("[data-post-form]");
@@ -550,6 +589,9 @@ function openPost(post: Post | null, publishAt = defaultTime(), media: Media[] =
   }
   state.draftMedia = post ? post.media.map((item) => ({ ...item })) : media;
   $<HTMLInputElement>("[data-media-url]").value = "";
+  $<HTMLInputElement>("[data-cover-url]").value = "";
+  framePicker.open = false;
+  $<HTMLDetailsElement>("[data-cover-photos]").open = false;
   $<HTMLDetailsElement>("[data-picker]").open = !post && !media.length && state.library.length > 0;
   renderStrip();
   $("[data-post-message]").textContent = "";
@@ -559,12 +601,103 @@ function openPost(post: Post | null, publishAt = defaultTime(), media: Media[] =
   if (post) history.replaceState(null, "", `#post-${post.id}`);
   updateEditor();
   if (!postDialog.open) postDialog.showModal();
+  opened.set(postDialog, contents(postDialog));
+  if (post?.type === "reel") recogniseVideo(post);
+}
+
+// ---------- reel cover ----------
+const frameVideo = $<HTMLVideoElement>("[data-frame-video]");
+const frameTime = $<HTMLInputElement>("[data-frame-time]");
+const framePicker = $<HTMLDetailsElement>("[data-frame-picker]");
+/** Drive's own player can't be read from, so the moment picker plays the file through the planner. */
+function videoSrc(url: string) { const id = driveId(url); return id ? `/api/studio/video/${id}` : url; }
+
+function renderCover(draft: ReturnType<typeof readPost>) {
+  const own = draft.cover.startsWith("/api/studio/images/");
+  const shown = draft.cover || draft.media[0]?.url;
+  $("[data-cover-now]").innerHTML = shown ? `<img src="${escapeHtml(imageSrc(shown, 300))}" alt="" referrerpolicy="no-referrer" />
+    <span>${own ? "A moment from the reel" : draft.cover ? "Your own photo" : "Chosen by Google Drive"}${draft.cover ? `<br /><button type="button" class="studio-link" data-clear-cover>Remove</button>` : ""}${own ? ` <a class="studio-link" href="${escapeHtml(draft.cover)}" download="reel-cover.jpg">Download for Instagram</a>` : ""}</span>` : "";
+  $("[data-cover-grid]").innerHTML = state.library.filter((item) => item.kind === "photo").sort((a, b) => b.addedAt - a.addedAt)
+    .map((item) => `<button type="button" class="studio-library-thumb" data-cover-pick="${item.id}" aria-label="Use this photo as the cover">${thumbHtml(item.url, "photo", 200)}</button>`).join("");
+  framePicker.hidden = !draft.media.length;
+  loadFrames();
+}
+
+function loadFrames() {
+  const url = framePicker.open && postDialog.open ? state.draftMedia[0]?.url : "";
+  const src = url ? videoSrc(url) : "";
+  if ((frameVideo.getAttribute("src") || "") === src) return;
+  frameTime.value = "0";
+  $("[data-frame-message]").textContent = src ? "Loading the reel…" : "";
+  if (src) frameVideo.src = src;
+  else { frameVideo.removeAttribute("src"); frameVideo.load(); }
+}
+framePicker.addEventListener("toggle", loadFrames);
+frameVideo.addEventListener("loadeddata", () => { frameTime.max = String(Math.max(0, frameVideo.duration - 0.05)); $("[data-frame-message]").textContent = "Drag the slider to find the right moment."; });
+frameVideo.addEventListener("error", () => { if (frameVideo.getAttribute("src")) $("[data-frame-message]").textContent = "This video can't be opened here. Check it's shared as \"Anyone with the link\", or use a photo instead."; });
+frameTime.addEventListener("input", () => { frameVideo.currentTime = Number(frameTime.value); });
+
+function setCover(url: string) {
+  field("cover").value = url;
+  updateEditor();
+}
+$("[data-use-frame]").addEventListener("click", async (event) => {
+  const button = event.currentTarget as HTMLButtonElement;
+  const message = $("[data-frame-message]");
+  if (frameVideo.readyState < 2 || frameVideo.seeking) { message.textContent = "Still loading that moment. Try again in a second."; return; }
+  button.disabled = true;
+  message.textContent = "Saving the cover…";
+  try {
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(1, 1080 / frameVideo.videoWidth);
+    canvas.width = Math.round(frameVideo.videoWidth * scale);
+    canvas.height = Math.round(frameVideo.videoHeight * scale);
+    canvas.getContext("2d")!.drawImage(frameVideo, 0, 0, canvas.width, canvas.height);
+    let data = "";
+    for (const quality of [0.9, 0.8, 0.65, 0.5]) { data = canvas.toDataURL("image/jpeg", quality).split(",")[1]; if (data.length < 900_000) break; }
+    const result = await api<{ url: string }>("/images", { method: "POST", body: { data } });
+    setCover(result.url);
+    message.textContent = "That's now the cover.";
+  } catch (error) { message.textContent = (error as Error).message; }
+  finally { button.disabled = false; }
+});
+$("[data-cover-field]").addEventListener("click", async (event) => {
+  const target = event.target as HTMLElement;
+  if (target.closest("[data-clear-cover]")) setCover("");
+  const pick = target.closest<HTMLElement>("[data-cover-pick]");
+  const item = pick && state.library.find((entry) => entry.id === pick.dataset.coverPick);
+  if (item) setCover(item.url);
+  if (target.closest("[data-add-cover]")) {
+    const input = $<HTMLInputElement>("[data-cover-url]");
+    const message = $("[data-post-message]");
+    message.textContent = "Checking the link…";
+    try {
+      const result = await api<AddedMedia>("/media", { method: "POST", body: { check: true, items: [{ url: input.value.trim(), kind: "photo" }] } });
+      if (result.folder) { state.library.push(...result.media); renderLibrary(); updateEditor(); message.textContent = "Those photos are in your media now. Choose the cover from them."; }
+      else { setCover(result.items![0].url); message.textContent = ""; }
+      input.value = "";
+    } catch (error) { message.textContent = (error as Error).message; }
+  }
+});
+
+/** Reels added before videos were recognised may still be marked as a photo: put that right when one is opened. */
+async function recogniseVideo(post: Post) {
+  const first = state.draftMedia[0];
+  if (first?.kind !== "photo") return;
+  const result = await api<AddedMedia>("/media", { method: "POST", body: { check: true, items: [first] } }).catch(() => null);
+  if (result?.items?.[0]?.kind !== "video" || state.editing?.id !== post.id || state.draftMedia[0] !== first) return;
+  const untouched = contents(postDialog) === opened.get(postDialog);
+  state.draftMedia[0] = { ...first, kind: "video" };
+  if (untouched) opened.set(postDialog, contents(postDialog));
+  renderStrip();
+  updateEditor();
 }
 
 function updateEditor() {
   const draft = readPost();
   const post = state.editing;
   $("[data-cover-field]").hidden = draft.type !== "reel";
+  renderCover(draft);
   $("[data-caption-count]").textContent = `${draft.caption.length.toLocaleString("en-GB")} / 2,200`;
   const status = $("[data-post-status]");
   status.className = `studio-status${post ? ` studio-status--${post.status}` : ""}`;
@@ -650,21 +783,20 @@ preview.addEventListener("click", (event) => {
 
 postForm.addEventListener("input", (event) => {
   // Rebuilding the preview reloads videos, so only do it when something shown in it changes.
-  if ((event.target as HTMLElement).closest("[data-comment-box], .studio-media-add")) return;
+  if ((event.target as HTMLElement).closest("[data-comment-box], .studio-media-add, .studio-cover")) return;
   updateEditor();
 });
-postForm.addEventListener("change", updateEditor);
+postForm.addEventListener("change", (event) => { if (!(event.target as HTMLElement).closest(".studio-cover")) updateEditor(); });
 $("[data-add-media]").addEventListener("click", async () => {
   const input = $<HTMLInputElement>("[data-media-url]");
   const url = input.value.trim();
   if (!/^https:\/\//.test(url)) { $("[data-post-message]").textContent = "Paste a Google Drive link that starts with https://"; input.focus(); return; }
   const message = $("[data-post-message]");
-  const kind = ($("[data-media-kind]") as unknown as { value: string }).value as Media["kind"];
   message.textContent = "Checking the link…";
   try {
-    const result = await api<AddedMedia>("/media", { method: "POST", body: { check: true, items: [{ url, kind }] } });
+    const result = await api<AddedMedia>("/media", { method: "POST", body: { check: true, items: [{ url, kind: "photo" }] } });
     input.value = "";
-    if (!result.folder) { addDraftMedia({ url, kind }); message.textContent = ""; return; }
+    if (!result.folder) { result.items!.forEach(addDraftMedia); message.textContent = ""; return; }
     // A folder goes into the media library, so the right photos can be picked from it.
     state.library.push(...result.media);
     renderLibrary();
@@ -698,6 +830,13 @@ function storePost(post: Post) {
   render();
 }
 
+async function sendTypedComment(id: string) {
+  const comment = $<HTMLTextAreaElement>("[data-comment]");
+  if (!comment.value.trim()) return;
+  storePost((await api<{ post: Post }>(`/posts/${id}/comment`, { method: "POST", body: { text: comment.value } })).post);
+  comment.value = "";
+}
+
 async function savePost() {
   const body = readPost();
   if (!body.publishAt) throw new Error("Please choose a date and time.");
@@ -719,6 +858,7 @@ $("[data-post-actions]").addEventListener("click", async (event) => {
     return;
   }
   button.disabled = true;
+  postDialog.dataset.busy = "";
   message.textContent = "Saving…";
   try {
     let post = state.editing;
@@ -730,9 +870,12 @@ $("[data-post-actions]").addEventListener("click", async (event) => {
       if (action === "changes") comment.value = "";
       storePost(result.post);
     }
-    message.textContent = action === "save" ? "Saved." : action === "waiting" ? `Sent to ${reviewerName()} for approval.` : `${STATUS_LABEL[action]}.`;
+    // A comment that was typed but not sent goes along, because the pop-up is about to close.
+    await sendTypedComment(post!.id);
+    message.textContent = "";
+    postDialog.close();
   } catch (error) { message.textContent = (error as Error).message; }
-  finally { button.disabled = false; }
+  finally { button.disabled = false; delete postDialog.dataset.busy; }
 });
 
 $("[data-add-comment]").addEventListener("click", async () => {
@@ -770,6 +913,7 @@ function openEvent(item: StudioEvent | null, start = today()) {
   $("[data-delete-event]").hidden = !item;
   $("[data-event-message]").textContent = "";
   eventDialog.showModal();
+  opened.set(eventDialog, contents(eventDialog));
 }
 
 eventForm.addEventListener("submit", async (event) => {
@@ -791,9 +935,11 @@ $("[data-delete-event]").addEventListener("click", async () => {
   render();
 });
 
-$$("[data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog")!.close()));
+$$("[data-close]").forEach((button) => button.addEventListener("click", () => leave(button.closest("dialog")!)));
 postDialog.addEventListener("close", () => {
   state.editing = null;
+  framePicker.open = false;
+  loadFrames();
   $("[data-preview]").innerHTML = "";
   history.replaceState(null, "", location.pathname);
 });

@@ -1,4 +1,4 @@
-import { resolveDrive } from "./drive";
+import { resolveDrive, streamVideo } from "./drive";
 import { DurableObject } from "cloudflare:workers";
 
 /*
@@ -72,6 +72,7 @@ export class StudioStore extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS posts (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS events (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, data TEXT);
+      CREATE TABLE IF NOT EXISTS images (id TEXT PRIMARY KEY, data TEXT);
       CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);`);
   }
 
@@ -148,6 +149,11 @@ export class StudioStore extends DurableObject<Env> {
 
   deletePost(id: string) { this.sql.exec("DELETE FROM posts WHERE id = ?", id); }
 
+  /** Reel covers taken from a video, kept as base64 JPEGs. */
+  getImage(id: string) { return this.sql.exec<{ data: string }>("SELECT data FROM images WHERE id = ?", id).toArray()[0]?.data ?? null; }
+  putImage(id: string, data: string) { this.sql.exec("INSERT INTO images (id, data) VALUES (?, ?)", id, data); }
+  deleteImage(id: string) { this.sql.exec("DELETE FROM images WHERE id = ?", id); }
+
   putEvent(event: StudioEvent) {
     this.sql.exec("INSERT OR REPLACE INTO events (id, data) VALUES (?, ?)", event.id, JSON.stringify(event));
     return event;
@@ -180,6 +186,8 @@ async function sendMail(env: Env, to: string[], subject: string, body: string, l
   }).catch(() => null);
   return Boolean(response?.ok);
 }
+
+const coverImage = (cover = "") => cover.match(/^\/api\/studio\/images\/([a-f0-9-]{36})$/)?.[1] || "";
 
 function cleanMedia(value: unknown): Media[] {
   if (!Array.isArray(value)) return [];
@@ -244,10 +252,10 @@ function describe(post: Post) {
   return `${post.type[0].toUpperCase()}${post.type.slice(1)} for ${when}: "${first}"`;
 }
 
-async function readBody(request: Request) {
+async function readBody(request: Request, limit = 64 * 1024) {
   if ((request.headers.get("content-type") || "").split(";")[0] !== "application/json") throw new Error("json");
   const body = await request.text();
-  if (body.length > 64 * 1024) throw new Error("size");
+  if (body.length > limit) throw new Error("size");
   return JSON.parse(body) as Record<string, unknown>;
 }
 
@@ -262,7 +270,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
   }
   let body: Record<string, unknown> = {};
   if (request.method === "POST" || request.method === "PUT") {
-    try { body = await readBody(request); } catch { return fail(400, "The request could not be read."); }
+    try { body = await readBody(request, path === "/images" ? 1024 * 1024 : undefined); } catch { return fail(400, "The request could not be read."); }
   }
   const db = store(env);
 
@@ -305,6 +313,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
 
     if (request.method === "DELETE" && existing && !action) {
       await db.deletePost(existing.id);
+      if (coverImage(existing.cover)) await db.deleteImage(coverImage(existing.cover));
       return json({ ok: true });
     }
     if (request.method === "POST" && action === "/comment" && existing) {
@@ -353,7 +362,32 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
         const to = reviewerEmails(post);
         if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/studio/#post-${post.id}`);
       }
-      return json({ ok: true, post: await db.putPost(post) });
+      const saved = await db.putPost(post);
+      const oldCover = coverImage(existing?.cover);
+      if (oldCover && oldCover !== coverImage(post.cover)) await db.deleteImage(oldCover);
+      return json({ ok: true, post: saved });
+    }
+  }
+
+  const videoMatch = path.match(/^\/video\/([\w-]{20,80})$/);
+  if (videoMatch && request.method === "GET") {
+    return (await streamVideo(videoMatch[1], request.headers.get("range"))) || fail(404, "That video can't be opened.");
+  }
+
+  const imageMatch = path.match(/^\/images(?:\/([a-f0-9-]{36}))?$/);
+  if (imageMatch) {
+    if (request.method === "GET" && imageMatch[1]) {
+      const data = await db.getImage(imageMatch[1]);
+      if (!data) return fail(404, "That cover no longer exists.");
+      return new Response(Uint8Array.from(atob(data), (char) => char.charCodeAt(0)), { headers: { "content-type": "image/jpeg", "cache-control": "private, max-age=31536000, immutable", "x-content-type-options": "nosniff" } });
+    }
+    if (request.method === "POST" && !imageMatch[1]) {
+      // Only JPEG data is kept: its base64 always starts with /9j/.
+      const data = typeof body.data === "string" ? body.data : "";
+      if (!/^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(data)) return fail(400, "That picture could not be saved.");
+      const imageId = crypto.randomUUID();
+      await db.putImage(imageId, data);
+      return json({ ok: true, url: `/api/studio/images/${imageId}` });
     }
   }
 
@@ -378,7 +412,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
       const errors = [...new Set(results.flatMap((result) => result.error ? [result.error] : []))];
       const folder = results.some((result) => result.folder);
       if (!results.some((result) => result.items.length)) return fail(400, errors[0] || "Nothing to add.");
-      if (body.check === true && !folder) return json({ ok: true, media: [], folder: false });
+      if (body.check === true && !folder) return json({ ok: true, media: [], folder: false, items: results.flatMap((result) => result.items) });
       const known = new Set((await db.all()).media.map((item) => item.url));
       const added: LibraryItem[] = [];
       let repeats = 0;
