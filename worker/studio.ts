@@ -197,9 +197,15 @@ async function igFetch(pathAndQuery: string): Promise<Record<string, any> | null
 }
 
 /** The latest posts from the connected Instagram account, cached for 20 minutes. The token never leaves the server. */
-async function liveGrid(db: DurableObjectStub<StudioStore>, force = false): Promise<{ connected: boolean; username?: string; posts: LivePost[]; error?: string }> {
+async function liveGrid(db: DurableObjectStub<StudioStore>, force = false): Promise<{ connected: boolean; username?: string; posts: LivePost[]; error?: string; snapshotAt?: number }> {
   const saved = await db.getSetting("ig_token");
-  if (!saved) return { connected: false, posts: [] };
+  if (!saved) {
+    // Until the account is connected, a saved screenshot of the profile can stand in for the live posts.
+    const snapshot = await db.getSetting("ig_snapshot");
+    if (!snapshot) return { connected: false, posts: [] };
+    const { at, posts } = JSON.parse(snapshot) as { at: number; posts: LivePost[] };
+    return { connected: false, posts, snapshotAt: at };
+  }
   const account = JSON.parse(saved) as { token: string; refreshedAt: number; username: string };
   const cached = await db.getSetting("ig_cache");
   if (cached && !force) {

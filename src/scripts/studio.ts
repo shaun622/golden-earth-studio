@@ -32,7 +32,7 @@ const state = {
   editingEvent: null as StudioEvent | null,
   library: [] as LibraryItem[],
   draftMedia: [] as Media[],
-  ig: { connected: false, username: "", posts: [] as LivePost[], error: "" },
+  ig: { connected: false, username: "", posts: [] as LivePost[], error: "", snapshotAt: 0 },
 };
 
 // ---------- helpers ----------
@@ -242,7 +242,7 @@ function renderGrid() {
       <span class="studio-tile-status studio-status--${post.status}" title="${STATUS_LABEL[post.status]}"></span></button>`;
   });
   // What is already on the profile: live from Instagram once connected, otherwise the posts marked as posted here.
-  const live = state.ig.connected
+  const live = state.ig.connected || state.ig.posts.length
     ? state.ig.posts.map((item) => `<a class="studio-tile studio-tile--live" href="${escapeHtml(item.permalink)}" target="_blank" rel="noopener" title="${escapeHtml(item.caption.split("\n")[0] || "On Instagram")}">
         ${item.thumb ? `<img src="${escapeHtml(item.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />` : ""}
         ${TILE_ICON[item.type] ? `<span class="studio-tile-icon" aria-hidden="true">${TILE_ICON[item.type]}</span>` : ""}</a>`)
@@ -253,7 +253,7 @@ function renderGrid() {
   $("[data-ig-username]").textContent = state.ig.username || "goldenearthstudio";
   $("[data-ig-status]").innerHTML = state.ig.connected
     ? `<button type="button" class="studio-link" data-ig-open>${state.ig.error ? "Reconnect Instagram" : "Live from Instagram"}</button>`
-    : `<button type="button" class="studio-link" data-ig-open>Show my Instagram grid</button>`;
+    : `<button type="button" class="studio-link" data-ig-open>${state.ig.snapshotAt ? `Screenshot from ${new Date(state.ig.snapshotAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : "Show my Instagram grid"}</button>`;
 }
 
 // ---------- media library ----------
@@ -378,9 +378,9 @@ async function schedule(moves: { id: string; publishAt: string }[]) {
 // ---------- Instagram connection ----------
 async function loadInstagram(refresh = false) {
   try {
-    const result = await api<{ connected: boolean; username?: string; posts: LivePost[]; error?: string }>(`/instagram${refresh ? "?refresh" : ""}`);
-    state.ig = { connected: result.connected, username: result.username || "", posts: result.posts || [], error: result.error || "" };
-  } catch { state.ig = { connected: false, username: "", posts: [], error: "" }; }
+    const result = await api<{ connected: boolean; username?: string; posts: LivePost[]; error?: string; snapshotAt?: number }>(`/instagram${refresh ? "?refresh" : ""}`);
+    state.ig = { connected: result.connected, username: result.username || "", posts: result.posts || [], error: result.error || "", snapshotAt: result.snapshotAt || 0 };
+  } catch { state.ig = { connected: false, username: "", posts: [], error: "", snapshotAt: 0 }; }
   renderGrid();
 }
 
@@ -403,7 +403,7 @@ igForm.addEventListener("submit", async (event) => {
   message.textContent = "Connecting…";
   try {
     const result = await api<{ connected: boolean; username?: string; posts: LivePost[] }>("/instagram", { method: "POST", body: { token: new FormData(igForm).get("token") } });
-    state.ig = { connected: true, username: result.username || "", posts: result.posts, error: "" };
+    state.ig = { connected: true, username: result.username || "", posts: result.posts, error: "", snapshotAt: 0 };
     igDialog.close();
     renderGrid();
   } catch (error) { message.textContent = (error as Error).message; }
@@ -411,7 +411,7 @@ igForm.addEventListener("submit", async (event) => {
 $("[data-ig-disconnect]").addEventListener("click", async () => {
   if (!confirm("Disconnect Instagram? The grid will stop showing your live posts.")) return;
   await api("/instagram", { method: "DELETE" }).catch(() => {});
-  state.ig = { connected: false, username: "", posts: [], error: "" };
+  state.ig = { connected: false, username: "", posts: [], error: "", snapshotAt: 0 };
   igDialog.close();
   renderGrid();
 });
