@@ -4,8 +4,8 @@ import { DurableObject } from "cloudflare:workers";
  * Private Instagram planner for the studio team (/studio/).
  * Everything is stored in one SQLite-backed Durable Object (free plan, no extra setup).
  * Each person signs in with their own password. STUDIO_USERS lists them as
- * "Name|email|role|salt|hash" separated by ";", where hash is PBKDF2-SHA256 (100,000 rounds) of the password,
- * so the public repository never holds a password. Only the "approver" role can approve or ask for changes.
+ * "Name|email|salt|hash" separated by ";", where hash is PBKDF2-SHA256 (100,000 rounds) of the password,
+ * so the public repository never holds a password. Whoever adds a post, the other person approves it or asks for changes.
  * The email is used only to tell the other person when a post needs approval or has been approved.
  */
 
@@ -30,10 +30,10 @@ const jsonHeaders = { "content-type": "application/json; charset=utf-8", "cache-
 const json = (body: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(body), { status, headers: { ...jsonHeaders, ...headers } });
 const fail = (status: number, message: string) => json({ ok: false, message }, status);
 
-type User = { name: string; email: string; approver: boolean; salt: string; hash: string };
+type User = { name: string; email: string; salt: string; hash: string };
 export function parseUsers(value: string | undefined): User[] {
-  return (value || "").split(";").map((entry) => entry.trim().split("|")).filter((parts) => parts.length === 5)
-    .map(([name, email, role, salt, hash]) => ({ name, email: email.toLowerCase(), approver: role === "approver", salt, hash }));
+  return (value || "").split(";").map((entry) => entry.trim().split("|")).filter((parts) => parts.length === 4)
+    .map(([name, email, salt, hash]) => ({ name, email: email.toLowerCase(), salt, hash }));
 }
 
 export async function hashPassword(password: string, salt: string) {
@@ -278,16 +278,15 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
   const me = users.find((user) => user.name === name);
   if (!me) return fail(401, "Please sign in.");
   const email = me.name;
-  const isApprover = me.approver;
   const otherEmails = users.filter((user) => user !== me).map((user) => user.email).filter(Boolean);
-  const approverEmails = users.filter((user) => user !== me && user.approver).map((user) => user.email).filter(Boolean);
+  const reviewerEmails = (post: Post) => users.filter((user) => user.name !== post.createdBy).map((user) => user.email).filter(Boolean);
 
   if (path === "/logout" && request.method === "POST") {
     await db.endSession(token);
     return json({ ok: true }, 200, { "set-cookie": sessionCookie(request, "", 0) });
   }
   if (path === "/data" && request.method === "GET") {
-    return json({ ok: true, me: { name: me.name, approver: isApprover }, ...(await db.all()) });
+    return json({ ok: true, me: { name: me.name }, people: users.map((user) => user.name), ...(await db.all()) });
   }
 
   const postMatch = path.match(/^\/posts(?:\/([a-z0-9-]{8,40}))?(\/status|\/comment)?$/);
@@ -311,7 +310,8 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
     if (request.method === "POST" && action === "/status" && existing) {
       const next = body.status as Status;
       if (!STATUSES.includes(next)) return fail(400, "Unknown status.");
-      if ((next === "approved" || next === "changes") && !isApprover) return fail(403, "Only the approver can do that.");
+      if ((next === "approved" || next === "changes") && existing.createdBy === me.name) return fail(403, "You added this post, so someone else needs to approve it.");
+      if (next === "waiting" && existing.createdBy !== me.name) return fail(403, `Only ${existing.createdBy} can send this post for approval.`);
       const note = text(body.text, 2000);
       if (next === "changes" && !note) return fail(400, "Please say what needs changing.");
       existing.status = next;
@@ -320,7 +320,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
       await db.putPost(existing);
       const others = otherEmails;
       if (next === "waiting") {
-        const to = approverEmails;
+        const to = reviewerEmails(existing);
         if (to.length) await sendMail(env, to, "A post is waiting for your approval", `${describe(existing)}\nPlease have a look and approve it or ask for changes.`, link);
       } else if ((next === "approved" || next === "changes") && others.length) {
         await sendMail(env, others, next === "approved" ? "Post approved" : "Changes needed on a post", `${describe(existing)}\n${next === "approved" ? "It has been approved." : `Changes needed: ${note}`}`, link);
@@ -340,10 +340,10 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
       // An approved post that is edited goes back for approval, so nothing changes unseen.
       // Moving the date doesn't count: approval is about what the post shows and says.
       const changed = existing && JSON.stringify({ ...existing, notes: 0, updatedAt: 0, status: 0, publishAt: 0 }) !== JSON.stringify({ ...post, notes: 0, updatedAt: 0, status: 0, publishAt: 0 });
-      if (changed && existing!.status === "approved" && !isApprover) {
+      if (changed && existing!.status === "approved" && existing!.createdBy === me.name) {
         post.status = "waiting";
         post.notes.push({ at: Date.now(), by: email, kind: "status", text: "Edited after approval, so it's waiting for approval again" });
-        const to = approverEmails;
+        const to = reviewerEmails(post);
         if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/studio/#post-${post.id}`);
       }
       return json({ ok: true, post: await db.putPost(post) });

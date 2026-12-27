@@ -21,7 +21,8 @@ const $ = <T extends Element = HTMLElement>(selector: string, scope: Element = r
 const $$ = <T extends Element = HTMLElement>(selector: string, scope: Element = root) => [...scope.querySelectorAll<T>(selector)];
 
 const state = {
-  me: { name: "", approver: false },
+  me: { name: "" },
+  people: [] as string[],
   posts: [] as Post[],
   events: [] as StudioEvent[],
   view: "calendar",
@@ -110,8 +111,9 @@ $("[data-logout]").addEventListener("click", async () => {
 });
 
 async function load() {
-  const data = await api<{ me: typeof state.me; posts: Post[]; events: StudioEvent[]; media: LibraryItem[] }>("/data");
+  const data = await api<{ me: typeof state.me; people: string[]; posts: Post[]; events: StudioEvent[]; media: LibraryItem[] }>("/data");
   state.me = data.me;
+  state.people = data.people || [];
   state.posts = data.posts;
   state.events = data.events;
   state.library = data.media || [];
@@ -119,7 +121,7 @@ async function load() {
   $("[data-login]").hidden = true;
   $("[data-app]").hidden = false;
   $("[data-me]").hidden = false;
-  $("[data-me-name]").textContent = `Signed in as ${data.me.name}${data.me.approver ? " (approver)" : ""}`;
+  $("[data-me-name]").textContent = `Signed in as ${data.me.name}`;
   render();
   const linked = location.hash.match(/^#post-([\w-]+)/)?.[1];
   const post = linked && state.posts.find((item) => item.id === linked);
@@ -137,12 +139,19 @@ function render() {
   renderLibrary();
 }
 
+// Whoever adds a post, the other person approves it.
+const isMine = (post: Post | null | undefined) => !post || post.createdBy === state.me.name;
+const reviewerName = () => state.people.filter((name) => name !== state.me.name).join(" or ") || "the other person";
+
 function renderWaiting() {
-  const waiting = state.posts.filter((post) => post.status === "waiting").length;
+  const waitingPosts = state.posts.filter((post) => post.status === "waiting");
+  const mine = waitingPosts.filter((post) => !isMine(post)).length;
+  const sent = waitingPosts.length - mine;
   const changes = state.posts.filter((post) => post.status === "changes").length;
   const banner = $("[data-waiting]");
   const parts = [];
-  if (waiting) parts.push(state.me.approver ? `${waiting} post${waiting === 1 ? "" : "s"} waiting for your approval` : `${waiting} waiting for approval`);
+  if (mine) parts.push(`${mine} post${mine === 1 ? "" : "s"} waiting for your approval`);
+  if (sent) parts.push(`${sent} waiting for ${reviewerName()}'s approval`);
   if (changes) parts.push(`${changes} need${changes === 1 ? "s" : ""} changes`);
   banner.hidden = !parts.length;
   banner.innerHTML = parts.length ? `<button type="button" class="studio-link" data-show-waiting>${escapeHtml(parts.join(" · "))}</button>` : "";
@@ -517,8 +526,8 @@ function renderActions() {
   const actions: string[] = [];
   const status = post?.status;
   actions.push(`<button type="button" class="studio-button" data-action="save">${post ? "Save changes" : "Save draft"}</button>`);
-  if (!state.me.approver && (!post || status === "draft" || status === "changes")) actions.push(`<button type="button" class="studio-button" data-action="waiting">Send for approval</button>`);
-  if (state.me.approver && post && status !== "posted") {
+  if (isMine(post) && (!post || status === "draft" || status === "changes")) actions.push(`<button type="button" class="studio-button" data-action="waiting">Send for approval</button>`);
+  if (post && !isMine(post) && status !== "posted") {
     if (status !== "changes") actions.push(`<button type="button" class="studio-button" data-action="changes">Ask for changes</button>`);
     if (status !== "approved") actions.push(`<button type="button" class="studio-button" data-action="approved">Approve</button>`);
   }
@@ -647,15 +656,15 @@ $("[data-post-actions]").addEventListener("click", async (event) => {
   message.textContent = "Saving…";
   try {
     let post = state.editing;
-    // The approver's buttons act on the post as it is; everyone else's save their edits first.
-    if (action === "save" || action === "waiting" || !state.me.approver || !post) post = await savePost();
+    // The approver's buttons act on the post as it is; the person who added it saves their edits first.
+    if (action === "save" || action === "waiting" || isMine(post) || !post) post = await savePost();
     else if (JSON.stringify(readPost()) !== JSON.stringify({ type: post.type, publishAt: post.publishAt, media: post.media, cover: post.cover, caption: post.caption, collaborators: post.collaborators, tags: post.tags, credits: post.credits, location: post.location, artwork: post.artwork })) post = await savePost();
     if (action !== "save") {
       const result = await api<{ post: Post }>(`/posts/${post!.id}/status`, { method: "POST", body: { status: action, text: action === "changes" ? comment.value : "" } });
       if (action === "changes") comment.value = "";
       storePost(result.post);
     }
-    message.textContent = action === "save" ? "Saved." : action === "waiting" ? "Sent for approval. Gabriel has been emailed." : `${STATUS_LABEL[action]}.`;
+    message.textContent = action === "save" ? "Saved." : action === "waiting" ? `Sent to ${reviewerName()} for approval.` : `${STATUS_LABEL[action]}.`;
   } catch (error) { message.textContent = (error as Error).message; }
   finally { button.disabled = false; }
 });

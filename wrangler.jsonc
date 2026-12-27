@@ -20,7 +20,7 @@
     "CONTACT_FROM": "Golden Earth Studio <info@goldenearthstudio.co.uk>",
     "CONTACT_TO": "info@goldenearthstudio.co.uk",
     "ALLOWED_ORIGINS": "https://goldenearthstudio.co.uk,https://www.goldenearthstudio.co.uk,https://golden-earth-studio.shaun-02d.workers.dev",
-    "STUDIO_USERS": "Sara|sara@goldenearthstudio.co.uk|editor|dee252df18f2c04da7ee1f723b494453|fd241bb1047efeb1e1f3bb703cf25522e809a07f44ca4063ebaacfbc0b90e91d;Gabriel|gabriel@goldenearthstudio.co.uk|approver|59ca6c7aa44f68c74fc68c8f662e8bab|66074c566b69f6216b7db24e489609a8d7ae14c6ca8cd8a4b5f74368d3e1b9ec"
+    "STUDIO_USERS": "Sara|sara@goldenearthstudio.co.uk|dee252df18f2c04da7ee1f723b494453|fd241bb1047efeb1e1f3bb703cf25522e809a07f44ca4063ebaacfbc0b90e91d;Gabriel|gabriel@goldenearthstudio.co.uk|59ca6c7aa44f68c74fc68c8f662e8bab|66074c566b69f6216b7db24e489609a8d7ae14c6ca8cd8a4b5f74368d3e1b9ec"
   },
   "durable_objects": {
     "bindings": [{ "name": "STUDIO", "class_name": "StudioStore" }]
