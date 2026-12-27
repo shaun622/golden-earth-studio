@@ -27,9 +27,6 @@
 
 /* View switch uses the gallery's "Artwork | Artists" tab style. */
 .studio-toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid #a7a79f; }
-.studio-tabs, .studio-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
-.studio-tabs button, .studio-filters button { padding: 0 0 2px; border: 0; border-bottom: 1px solid transparent; background: none; color: #595952; font: 400 14px/1.5 var(--serif); cursor: pointer; }
-.studio-tabs button[aria-selected="true"], .studio-filters button[aria-pressed="true"] { border-bottom-color: currentColor; }
 .studio-actions { display: flex; gap: 12px; }
 .studio-waiting { margin: 0 0 24px; font: 300 14px/1.5 var(--body); }
 .studio-waiting .studio-link { color: #595952; }
@@ -72,14 +69,6 @@
 .studio-status--draft { box-shadow: inset 3px 0 #b5b5ae; }
 
 /* Upcoming list */
-.studio-filters { margin: 38px 0 24px; }
-.studio-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #a7a79f; }
-.studio-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 18px; align-items: center; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid #d9d8d1; background: none; color: #808080; text-align: left; cursor: pointer; font: 300 14px/1.6 var(--body); }
-.studio-row strong { color: #595952; font-weight: 400; }
-.studio-row-thumb { display: grid; place-items: center; width: 64px; aspect-ratio: 4 / 5; overflow: hidden; background: #e7e7e7; font: italic 400 12px/1 var(--serif); }
-.studio-row-thumb img { width: 100%; height: 100%; object-fit: cover; }
-.studio-row-thumb--event { aspect-ratio: 1; background: #d9d8d1; color: #595952; }
-.studio-row-caption { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Grid preview: a phone-width profile grid. */
 .studio-phone { width: 100%; max-width: 375px; border: 1px solid #d9d8d1; background: #faf9f6; color: #262626; }
@@ -170,6 +159,7 @@
 .studio-library-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgb(242 242 242 / 90%); color: #595952; font-size: 11px; line-height: 22px; cursor: pointer; opacity: 0; transition: opacity 200ms ease; }
 .studio-library-item:hover .studio-library-remove, .studio-library-remove:focus-visible, .studio-strip-item .studio-library-remove { opacity: 1; }
 .studio-centre .studio-toolbar { min-height: 59px; }
+.studio-toolbar h2 { margin: 0; font: 400 22px/1.6 var(--serif); color: #808080; }
 .studio-centre .studio-month { margin-top: 20px; }
 .studio-cal-posts { display: flex; flex-wrap: wrap; gap: 4px; }
 .studio-cal-post { position: relative; width: 44px; padding: 0; border: 0; border-bottom: 3px solid #b5b5ae; background: none; cursor: pointer; }

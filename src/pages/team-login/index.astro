@@ -46,17 +46,14 @@ const artworks = (await getCollection("artworks"))
 
         <section class="studio-centre">
           <div class="studio-toolbar">
-            <nav class="studio-tabs" role="tablist" aria-label="Planner views">
-              <button type="button" role="tab" data-view="calendar" aria-selected="true">Calendar</button>
-              <button type="button" role="tab" data-view="upcoming" aria-selected="false">List</button>
-            </nav>
+            <h2>Calendar</h2>
             <div class="studio-actions">
               <button type="button" class="studio-button" data-new-event>+ Event</button>
               <button type="button" class="studio-button" data-new-post>+ Post</button>
             </div>
           </div>
 
-          <section data-panel="calendar">
+          <section>
             <div class="studio-month">
               <button type="button" class="studio-button" data-month="-1" aria-label="Previous month">‹</button>
               <h2 data-month-label></h2>
@@ -65,18 +62,6 @@ const artworks = (await getCollection("artworks"))
             </div>
             <div class="studio-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
             <div class="studio-calendar" data-calendar></div>
-          </section>
-
-          <section data-panel="upcoming" hidden>
-            <div class="studio-filters" data-filters role="group" aria-label="Filter by status">
-              <button type="button" aria-pressed="true" data-filter="all">All</button>
-              <button type="button" aria-pressed="false" data-filter="draft">Draft</button>
-              <button type="button" aria-pressed="false" data-filter="waiting">Waiting for approval</button>
-              <button type="button" aria-pressed="false" data-filter="changes">Changes needed</button>
-              <button type="button" aria-pressed="false" data-filter="approved">Approved</button>
-              <button type="button" aria-pressed="false" data-filter="posted">Posted</button>
-            </div>
-            <ol class="studio-list" data-list></ol>
           </section>
         </section>
 

@@ -25,9 +25,7 @@ const state = {
   people: [] as string[],
   posts: [] as Post[],
   events: [] as StudioEvent[],
-  view: "calendar",
   month: startOfMonth(new Date()),
-  filter: "all" as "all" | Status,
   editing: null as Post | null,
   editingEvent: null as StudioEvent | null,
   library: [] as LibraryItem[],
@@ -145,11 +143,8 @@ root.addEventListener("focusin", (event) => {
 
 // ---------- views ----------
 function render() {
-  $$("[data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === state.view)));
-  $$("[data-panel]").forEach((panel) => { panel.hidden = panel.dataset.panel !== state.view; });
   renderWaiting();
-  if (state.view === "calendar") renderCalendar();
-  if (state.view === "upcoming") renderList();
+  renderCalendar();
   renderScheduled();
   renderGrid();
   renderLibrary();
@@ -176,14 +171,14 @@ function renderWaiting() {
 root.addEventListener("click", (event) => {
   const target = event.target as HTMLElement;
   if (target.closest("[data-show-waiting]")) {
-    state.view = "upcoming";
-    state.filter = state.posts.some((post) => post.status === "waiting") ? "waiting" : "changes";
-    syncFilters();
-    render();
+    // Straight to the next post that needs something: yours to approve first, then yours to change, then any still waiting.
+    const posts = state.posts.slice().sort((a, b) => a.publishAt.localeCompare(b.publishAt));
+    const next = posts.find((post) => post.status === "waiting" && !isMine(post)) || posts.find((post) => post.status === "changes" && isMine(post))
+      || posts.find((post) => post.status === "waiting" || post.status === "changes");
+    if (next) openPost(next);
   }
 });
 
-$$("[data-view]").forEach((tab) => tab.addEventListener("click", () => { state.view = tab.dataset.view!; render(); }));
 $$("[data-month]").forEach((button) => button.addEventListener("click", () => {
   const step = Number(button.dataset.month);
   state.month = step === 0 ? startOfMonth(new Date()) : new Date(state.month.getFullYear(), state.month.getMonth() + step, 1);
@@ -218,27 +213,6 @@ function renderCalendar() {
     </div>`);
   }
   $("[data-calendar]").innerHTML = cells.join("");
-}
-
-function syncFilters() { $$("[data-filter]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.filter === state.filter))); }
-$$("[data-filter]").forEach((button) => button.addEventListener("click", () => { state.filter = button.dataset.filter as typeof state.filter; syncFilters(); renderList(); }));
-
-function renderList() {
-  const now = today();
-  const posts = state.filter === "all"
-    ? state.posts.filter((post) => post.publishAt.slice(0, 10) >= now).sort((a, b) => a.publishAt.localeCompare(b.publishAt))
-    : state.posts.filter((post) => post.status === state.filter).sort((a, b) => (state.filter === "posted" ? b.publishAt.localeCompare(a.publishAt) : a.publishAt.localeCompare(b.publishAt)));
-  const events = state.filter === "all" ? state.events.filter((item) => item.end >= now) : [];
-  const rows = [
-    ...posts.map((post) => ({ when: post.publishAt, html: `<li><button type="button" class="studio-row" data-open-post="${post.id}">
-      <span class="studio-row-thumb">${thumbOf(post) ? `<img src="${escapeHtml(thumbOf(post, 200))}" alt="" loading="lazy" referrerpolicy="no-referrer" />` : ""}</span>
-      <span class="studio-row-main"><strong>${formatWhen(post.publishAt)}</strong> · ${TYPE_LABEL[post.type]}<br /><span class="studio-row-caption">${escapeHtml(post.caption.split("\n")[0] || "No caption yet")}</span></span>
-      <span class="studio-status studio-status--${post.status}">${STATUS_LABEL[post.status]}</span></button></li>` })),
-    ...events.map((item) => ({ when: `${item.start}T00:00`, html: `<li><button type="button" class="studio-row studio-row--event" data-open-event="${item.id}">
-      <span class="studio-row-thumb studio-row-thumb--event">Event</span>
-      <span class="studio-row-main"><strong>${formatDay(item.start)}${item.end !== item.start ? ` – ${formatDay(item.end)}` : ""}</strong><br /><span class="studio-row-caption">${escapeHtml(item.title)}</span></span></button></li>` })),
-  ].sort((a, b) => (state.filter === "posted" ? 0 : a.when.localeCompare(b.when)));
-  $("[data-list]").innerHTML = rows.length ? rows.map((row) => row.html).join("") : `<li class="studio-empty">Nothing here yet.</li>`;
 }
 
 /** Planned grid posts, newest first: the order they'll sit at the top of the profile. */
