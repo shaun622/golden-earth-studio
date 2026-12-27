@@ -10,3 +10,6 @@ dist/
 .DS_Store
 Thumbs.db
 .tmp/
+
+# Studio planner passwords (never commit)
+studio-passwords.txt
