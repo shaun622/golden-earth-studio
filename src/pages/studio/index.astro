@@ -29,7 +29,7 @@ const artworks = (await getCollection("artworks"))
         <aside class="studio-library" aria-label="Media library">
           <div class="studio-panel-head"><h2>Media</h2></div>
           <form class="studio-add-media" data-library-form>
-            <label><span>Paste Google Drive links, one per line</span><textarea name="links" rows="2" placeholder="https://drive.google.com/file/d/…"></textarea></label>
+            <label><span>Paste Google Drive links to photos or whole folders</span><textarea name="links" rows="2" placeholder="https://drive.google.com/…"></textarea></label>
             <div class="studio-add-media-row">
               <select name="kind" aria-label="Photo or video"><option value="photo">Photos</option><option value="video">Videos</option></select>
               <button type="submit" class="studio-button">Add</button>
@@ -109,7 +109,7 @@ const artworks = (await getCollection("artworks"))
               <span class="studio-field-label">Images or video <small>drag to reorder</small></span>
               <ol class="studio-media-strip" data-media-list></ol>
               <div class="studio-media-add">
-                <input type="url" data-media-url placeholder="Paste a Google Drive link" aria-label="Google Drive link" />
+                <input type="url" data-media-url placeholder="Paste a Google Drive photo or folder link" aria-label="Google Drive link" />
                 <select data-media-kind aria-label="Photo or video"><option value="photo">Photo</option><option value="video">Video</option></select>
                 <button type="button" class="studio-button" data-add-media>Add</button>
               </div>

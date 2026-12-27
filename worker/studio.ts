@@ -1,3 +1,4 @@
+import { resolveDrive } from "./drive";
 import { DurableObject } from "cloudflare:workers";
 
 /*
@@ -370,11 +371,23 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
       return json({ ok: true });
     }
     if (request.method === "POST" && !id) {
-      const items = cleanMedia(body.items);
-      if (!items.length) return fail(400, "Please paste a Google Drive link.");
+      const links = cleanMedia(body.items);
+      if (!links.length) return fail(400, "Please paste a Google Drive link.");
+      // A folder link adds every photo and video in it. "check" looks a link up without adding single files to the library.
+      const results = await Promise.all(links.map((item) => resolveDrive(item.url, item.kind)));
+      const errors = [...new Set(results.flatMap((result) => result.error ? [result.error] : []))];
+      const folder = results.some((result) => result.folder);
+      if (!results.some((result) => result.items.length)) return fail(400, errors[0] || "Nothing to add.");
+      if (body.check === true && !folder) return json({ ok: true, media: [], folder: false });
+      const known = new Set((await db.all()).media.map((item) => item.url));
       const added: LibraryItem[] = [];
-      for (const item of items) added.push(await db.putMedia({ id: crypto.randomUUID(), ...item, addedBy: email, addedAt: Date.now() }));
-      return json({ ok: true, media: added });
+      let repeats = 0;
+      for (const item of results.flatMap((result) => result.items)) {
+        if (known.has(item.url)) { repeats += 1; continue; }
+        known.add(item.url);
+        added.push(await db.putMedia({ id: crypto.randomUUID(), ...item, addedBy: email, addedAt: Date.now() }));
+      }
+      return json({ ok: true, media: added, folder, repeats, errors, subfolders: results.reduce((sum, result) => sum + result.subfolders, 0) });
     }
   }
 

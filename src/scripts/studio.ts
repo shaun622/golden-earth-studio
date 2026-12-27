@@ -257,6 +257,16 @@ function renderGrid() {
 }
 
 // ---------- media library ----------
+type AddedMedia = { media: LibraryItem[]; folder: boolean; repeats?: number; subfolders?: number; errors?: string[] };
+function addedMessage(result: AddedMedia) {
+  return [
+    `Added ${result.media.length}.`,
+    result.repeats ? `${result.repeats} ${result.repeats === 1 ? "was" : "were"} already here.` : "",
+    result.subfolders ? "Folders inside that folder weren't opened: paste their links to add them." : "",
+    ...(result.errors || []),
+  ].filter(Boolean).join(" ");
+}
+
 function renderLibrary() {
   const used = new Set(state.posts.flatMap((post) => post.media.map((item) => item.url)));
   const items = state.library.slice().sort((a, b) => b.addedAt - a.addedAt);
@@ -275,10 +285,10 @@ $("[data-library-form]").addEventListener("submit", async (event) => {
   if (!links.length) { message.textContent = "Paste at least one Google Drive link."; return; }
   message.textContent = "Adding…";
   try {
-    const result = await api<{ media: LibraryItem[] }>("/media", { method: "POST", body: { items: links.map((url) => ({ url, kind: data.get("kind") })) } });
+    const result = await api<AddedMedia>("/media", { method: "POST", body: { items: links.map((url) => ({ url, kind: data.get("kind") })) } });
     state.library.push(...result.media);
     (form.elements.namedItem("links") as HTMLTextAreaElement).value = "";
-    message.textContent = `Added ${result.media.length}.`;
+    message.textContent = addedMessage(result);
     renderLibrary();
   } catch (error) { message.textContent = (error as Error).message; }
 });
@@ -599,13 +609,24 @@ postForm.addEventListener("input", (event) => {
   updateEditor();
 });
 postForm.addEventListener("change", updateEditor);
-$("[data-add-media]").addEventListener("click", () => {
+$("[data-add-media]").addEventListener("click", async () => {
   const input = $<HTMLInputElement>("[data-media-url]");
   const url = input.value.trim();
   if (!/^https:\/\//.test(url)) { $("[data-post-message]").textContent = "Paste a Google Drive link that starts with https://"; input.focus(); return; }
-  addDraftMedia({ url, kind: ($("[data-media-kind]") as unknown as { value: string }).value as Media["kind"] });
-  input.value = "";
-  $("[data-post-message]").textContent = "";
+  const message = $("[data-post-message]");
+  const kind = ($("[data-media-kind]") as unknown as { value: string }).value as Media["kind"];
+  message.textContent = "Checking the link…";
+  try {
+    const result = await api<AddedMedia>("/media", { method: "POST", body: { check: true, items: [{ url, kind }] } });
+    input.value = "";
+    if (!result.folder) { addDraftMedia({ url, kind }); message.textContent = ""; return; }
+    // A folder goes into the media library, so the right photos can be picked from it.
+    state.library.push(...result.media);
+    renderLibrary();
+    renderStrip();
+    $<HTMLDetailsElement>("[data-picker]").open = true;
+    message.textContent = `${addedMessage(result)} Choose the ones for this post below.`;
+  } catch (error) { message.textContent = (error as Error).message; }
 });
 $("[data-media-url]").addEventListener("keydown", (event) => { if ((event as KeyboardEvent).key === "Enter") { event.preventDefault(); $("[data-add-media]").click(); } });
 $("[data-media-list]").addEventListener("click", (event) => {
