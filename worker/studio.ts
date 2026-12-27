@@ -189,6 +189,16 @@ async function sendMail(env: Env, to: string[], subject: string, body: string, l
 
 const coverImage = (cover = "") => cover.match(/^\/api\/studio\/images\/([a-f0-9-]{36})$/)?.[1] || "";
 
+function cleanSnapshot(value: unknown): LivePost[] {
+  if (!Array.isArray(value)) return [];
+  return value.slice(0, 30).flatMap((item, index) => {
+    const { thumb, permalink } = (item || {}) as Partial<LivePost>;
+    if (typeof thumb !== "string" || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(thumb)) return [];
+    if (typeof permalink !== "string" || !/^https:\/\/www\.instagram\.com\/[\w./-]{1,120}$/.test(permalink)) return [];
+    return [{ id: `snap-${index}`, type: "grid" as const, thumb, permalink, timestamp: "", caption: "" }];
+  });
+}
+
 function cleanMedia(value: unknown): Media[] {
   if (!Array.isArray(value)) return [];
   return value.slice(0, 20).flatMap((item) => {
@@ -270,7 +280,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
   }
   let body: Record<string, unknown> = {};
   if (request.method === "POST" || request.method === "PUT") {
-    try { body = await readBody(request, path === "/images" ? 1024 * 1024 : undefined); } catch { return fail(400, "The request could not be read."); }
+    try { body = await readBody(request, path === "/images" || (path === "/instagram" && request.method === "PUT") ? 1024 * 1024 : undefined); } catch { return fail(400, "The request could not be read."); }
   }
   const db = store(env);
 
@@ -431,6 +441,13 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
       await db.setSetting("ig_token", null);
       await db.setSetting("ig_cache", null);
       return json({ ok: true, connected: false, posts: [] });
+    }
+    // A screenshot of the profile, cut into tiles, for when the account isn't connected.
+    if (request.method === "PUT") {
+      const posts = cleanSnapshot(body.posts);
+      if (!posts.length) return fail(400, "That screenshot couldn't be read.");
+      await db.setSetting("ig_snapshot", JSON.stringify({ at: Date.now(), posts }));
+      return json({ ok: true, ...(await liveGrid(db)) });
     }
     if (request.method === "POST") {
       const igToken = text(body.token, 600);
