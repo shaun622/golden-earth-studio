@@ -819,8 +819,9 @@ img { height: auto; }
   display: grid;
   grid-template-columns: 1fr 0.45fr 1fr;
   gap: clamp(3rem, 8vw, 9rem);
-  /* Roughly 25% shorter than the original WordPress footer. */
-  padding: clamp(1.5rem, 2vw, 2rem) clamp(3.5rem, 6vw, 6rem);
+  /* The same visible space on all four sides; top and bottom allow for the space built into the text lines and icons. */
+  --footer-space: clamp(2rem, 3vw, 3rem);
+  padding: calc(var(--footer-space) - 0.35rem) var(--footer-space);
   background: var(--olive);
   color: var(--white);
 }
@@ -1239,7 +1240,6 @@ img { height: auto; }
   .site-footer {
     min-height: 0;
     gap: 3rem;
-    padding: 3.5rem 1.5rem;
   }
 
   .footer-nav {
