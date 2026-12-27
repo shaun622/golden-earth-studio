@@ -954,6 +954,9 @@ img { height: auto; }
 
 .email-copied {
   position: absolute;
+  /* Parked at the top until copy-email.ts places it; otherwise it sits after the footer and makes the page taller. */
+  top: 0;
+  left: 0;
   z-index: 20;
   margin: 0;
   padding: 0.35rem 0.75rem;
