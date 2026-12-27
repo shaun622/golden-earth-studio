@@ -128,6 +128,14 @@ async function load() {
   if (post) openPost(post);
 }
 
+// Example text goes as soon as a box is clicked, and stays gone even if the box is left empty.
+root.addEventListener("focusin", (event) => {
+  const box = event.target as HTMLInputElement;
+  if (!box.placeholder) return;
+  if (!box.labels?.length && !box.hasAttribute("aria-label")) box.setAttribute("aria-label", box.placeholder);
+  box.removeAttribute("placeholder");
+});
+
 // ---------- views ----------
 function render() {
   $$("[data-view]").forEach((tab) => tab.setAttribute("aria-selected", String(tab.dataset.view === state.view)));
