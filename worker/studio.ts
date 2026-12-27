@@ -2,7 +2,7 @@ import { resolveDrive } from "./drive";
 import { DurableObject } from "cloudflare:workers";
 
 /*
- * Private Instagram planner for the studio team (/studio/).
+ * Private planner for the studio team (/studio/).
  * Everything is stored in one SQLite-backed Durable Object (free plan, no extra setup).
  * Each person signs in with their own password. STUDIO_USERS lists them as
  * "Name|email|salt|hash" separated by ";", where hash is PBKDF2-SHA256 (100,000 rounds) of the password,
@@ -255,7 +255,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api\/studio/, "") || "/";
   const users = parseUsers(env.STUDIO_USERS);
-  if (!users.length || !env.STUDIO) return fail(503, "The studio planner is not set up yet.");
+  if (!users.length || !env.STUDIO) return fail(503, "The planner is not set up yet.");
   if (request.method !== "GET") {
     const origin = request.headers.get("origin");
     if (!origin || origin !== url.origin) return fail(403, "Please use the planner page.");

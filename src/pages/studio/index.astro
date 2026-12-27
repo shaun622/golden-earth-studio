@@ -4,15 +4,15 @@ import InteriorLayout from "../../layouts/InteriorLayout.astro";
 import "../../styles/gallery-2026.css";
 import "../../styles/studio.css";
 
-// Private Instagram planner. The page itself holds no posts: everything loads from /api/studio after sign-in.
+// Private planner. The page itself holds no posts: everything loads from /api/studio after sign-in.
 const artworks = (await getCollection("artworks"))
   .filter((entry) => !entry.data.hidden)
   .map((entry) => ({ value: `/gallery/${entry.data.id}/`, label: `${entry.data.title} — ${entry.data.artistName}` }))
   .sort((a, b) => a.label.localeCompare(b.label));
 ---
-<InteriorLayout className="figma-interior" title="Studio planner" description="Private planner for Golden Earth Studio.">
+<InteriorLayout className="figma-interior" title="Planner" description="Private planner for Golden Earth Studio.">
   <main id="content" class="studio" data-studio>
-    <h1 class="studio-heading">Instagram planner</h1>
+    <h1 class="studio-heading">Planner</h1>
     <div class="studio-me" data-me hidden><span data-me-name></span><button type="button" class="studio-link" data-logout>Sign out</button></div>
 
     <section class="studio-login" data-login hidden>
@@ -82,7 +82,7 @@ const artworks = (await getCollection("artworks"))
             <div class="studio-profile"><span class="studio-avatar">GE</span><strong data-ig-username>goldenearthstudio</strong></div>
             <div class="studio-grid" data-grid></div>
           </div>
-          <p class="studio-hint studio-grid-hint">Drag planned posts to change their order: they swap dates. Faded tiles are already on Instagram.</p>
+          <p class="studio-hint studio-grid-hint">Drag planned posts to change their order: they swap dates. Posts with a dot are planned; the rest are already on Instagram.</p>
         </aside>
       </div>
     </div>

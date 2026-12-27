@@ -92,7 +92,6 @@
 .studio-tile img { width: 100%; height: 100%; object-fit: cover; }
 .studio-tile-empty { font: italic 400 12px/1 var(--serif); color: #808080; }
 .studio-tile-icon { position: absolute; top: 6px; right: 7px; color: #fff; font-size: 13px; text-shadow: 0 0 3px rgb(0 0 0 / 50%); }
-.studio-tile-date { position: absolute; left: 6px; bottom: 5px; padding: 1px 5px; border-radius: 4px; background: rgb(242 242 242 / 85%); color: #595952; font: 300 11px/1.4 var(--body); }
 .studio-tile-status { position: absolute; right: 6px; bottom: 7px; width: 9px; height: 9px; padding: 0; border-radius: 50%; background: #b5b5ae; box-shadow: none; }
 .studio-tile-status.studio-status--waiting { background: #b08d57; }
 .studio-tile-status.studio-status--changes { background: #a5674f; }
@@ -148,7 +147,7 @@
 .studio-library-grid .studio-empty { grid-column: 1 / -1; }
 .studio-library-item { position: relative; }
 .studio-library-thumb { position: relative; display: block; width: 100%; aspect-ratio: 4 / 5; padding: 0; overflow: hidden; border: 0; background: #e7e7e7; cursor: grab; }
-.studio-library-item.is-used .studio-library-thumb, .studio-library-thumb.is-used { opacity: .55; }
+.studio-library-item.is-used .studio-library-thumb, .studio-library-thumb.is-used { opacity: 1; }
 .studio-library-remove { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 50%; background: rgb(242 242 242 / 90%); color: #595952; font-size: 11px; line-height: 22px; cursor: pointer; opacity: 0; transition: opacity 200ms ease; }
 .studio-library-item:hover .studio-library-remove, .studio-library-remove:focus-visible, .studio-strip-item .studio-library-remove { opacity: 1; }
 .studio-centre .studio-toolbar { min-height: 59px; }
@@ -163,7 +162,7 @@
 .studio-cal-post.studio-chip--changes { border-bottom-color: #a5674f; }
 .studio-cal-post.studio-chip--approved { border-bottom-color: #7d8461; }
 .studio-cal-post.studio-chip--posted { border-bottom-color: #595952; opacity: .6; }
-.studio-tile--live { display: block; opacity: .55; }
+.studio-tile--live { display: block; }
 .studio-tile[draggable="true"] { cursor: grab; }
 .studio-grid-hint { margin-top: 12px; }
 .studio-steps { margin: 0; padding-left: 20px; font: 300 14px/1.6 var(--body); color: #595952; }

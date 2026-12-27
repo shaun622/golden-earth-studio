@@ -1,4 +1,4 @@
-// Studio planner: a private Instagram calendar with previews and approval.
+// Planner: a private calendar with previews and approval.
 type PostType = "grid" | "carousel" | "reel" | "story";
 type Status = "draft" | "waiting" | "approved" | "changes" | "posted";
 type Media = { url: string; kind: "photo" | "video" };
@@ -238,7 +238,6 @@ function renderGrid() {
     return `<button type="button" class="studio-tile" data-open-post="${post.id}" draggable="true" data-drag="post:${post.id}" data-grid-post="${post.id}" title="${escapeHtml(`${formatWhen(post.publishAt)} · ${STATUS_LABEL[post.status]}`)}">
       ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer" draggable="false" />` : `<span class="studio-tile-empty">${TYPE_LABEL[post.type]}</span>`}
       ${TILE_ICON[post.type] ? `<span class="studio-tile-icon" aria-hidden="true">${TILE_ICON[post.type]}</span>` : ""}
-      <span class="studio-tile-date">${new Date(post.publishAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>
       <span class="studio-tile-status studio-status--${post.status}" title="${STATUS_LABEL[post.status]}"></span></button>`;
   });
   // What is already on the profile: live from Instagram once connected, otherwise the posts marked as posted here.
