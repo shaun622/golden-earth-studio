@@ -2,7 +2,7 @@ import { resolveDrive, streamVideo } from "./drive";
 import { DurableObject } from "cloudflare:workers";
 
 /*
- * Private planner for the studio team (/studio/).
+ * Private planner for the studio team (/team-login/).
  * Everything is stored in one SQLite-backed Durable Object (free plan, no extra setup).
  * Each person signs in with their own password. STUDIO_USERS lists them as
  * "Name|email|salt|hash" separated by ";", where hash is PBKDF2-SHA256 (100,000 rounds) of the password,
@@ -309,7 +309,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
     const [, id, action] = postMatch;
     const existing = id ? await db.getPost(id) : null;
     if (id && !existing) return fail(404, "That post no longer exists.");
-    const link = `${url.origin}/studio/#post-${id || ""}`;
+    const link = `${url.origin}/team-login/#post-${id || ""}`;
 
     if (request.method === "DELETE" && existing && !action) {
       await db.deletePost(existing.id);
@@ -360,7 +360,7 @@ export async function handleStudio(request: Request, env: Env): Promise<Response
         post.status = "waiting";
         post.notes.push({ at: Date.now(), by: email, kind: "status", text: "Edited after approval, so it's waiting for approval again" });
         const to = reviewerEmails(post);
-        if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/studio/#post-${post.id}`);
+        if (to.length) await sendMail(env, to, "An approved post was changed", `${describe(post)}\nIt was edited after approval and is waiting for approval again.`, `${url.origin}/team-login/#post-${post.id}`);
       }
       const saved = await db.putPost(post);
       const oldCover = coverImage(existing?.cover);

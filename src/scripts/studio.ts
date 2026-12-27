@@ -84,7 +84,13 @@ async function api<T = Record<string, unknown>>(path: string, options: { method?
 }
 
 // ---------- sign in ----------
+/** The page is called "Team login" until someone signs in, then "Planner". */
+function setHeading(name: string) {
+  $("[data-heading]").textContent = name;
+  document.title = `${name} – Golden Earth Studio`;
+}
 function showLogin(message = "") {
+  setHeading("Team login");
   $("[data-app]").hidden = true;
   $("[data-me]").hidden = true;
   $("[data-login]").hidden = false;
@@ -120,6 +126,7 @@ async function load() {
   loadInstagram();
   $("[data-login]").hidden = true;
   $("[data-app]").hidden = false;
+  setHeading("Planner");
   $("[data-me]").hidden = false;
   $("[data-me-name]").textContent = `Signed in as ${data.me.name}`;
   render();

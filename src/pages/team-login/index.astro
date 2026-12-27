@@ -10,15 +10,15 @@ const artworks = (await getCollection("artworks"))
   .map((entry) => ({ value: `/gallery/${entry.data.id}/`, label: `${entry.data.title} — ${entry.data.artistName}` }))
   .sort((a, b) => a.label.localeCompare(b.label));
 ---
-<InteriorLayout className="figma-interior" title="Planner" description="Private planner for Golden Earth Studio.">
+<InteriorLayout className="figma-interior" title="Team login" noindex description="Private planner for the Golden Earth Studio team.">
   <main id="content" class="studio" data-studio>
-    <h1 class="studio-heading">Planner</h1>
+    <h1 class="studio-heading" data-heading>Team login</h1>
     <div class="studio-me" data-me hidden><span data-me-name></span><button type="button" class="studio-link" data-logout>Sign out</button></div>
 
     <section class="studio-login" data-login hidden>
       <form data-login-form>
         <label><span>Password</span><input type="password" name="password" autocomplete="current-password" required /></label>
-        <button type="submit" class="studio-button">Open planner</button>
+        <button type="submit" class="studio-button">Log in</button>
       </form>
       <p class="studio-message" data-login-message aria-live="polite"></p>
     </section>
